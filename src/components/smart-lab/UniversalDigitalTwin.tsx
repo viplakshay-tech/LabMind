@@ -22,9 +22,11 @@ import {
 
 import type { LabCatalogExperiment } from "@/data/labCatalog";
 import { getTwinCoverage } from "@/lib/digitalTwinCoverage";
+import type { ExperimentRunSnapshot } from "@/lib/digitalTwinState";
 
 type Props = {
   experiment: LabCatalogExperiment;
+  simulationHistory?: ExperimentRunSnapshot[];
 };
 
 type TimelineFrame = {
@@ -34,6 +36,7 @@ type TimelineFrame = {
   factor: number;
   status: string;
   metric: string;
+  snapshot?: ExperimentRunSnapshot;
 };
 
 const ENGINE_LABELS: Record<string, string> = {
@@ -299,12 +302,38 @@ function TwinWorld({
   );
 }
 
-export default function UniversalDigitalTwin({ experiment }: Props) {
+export default function UniversalDigitalTwin({
+  experiment,
+  simulationHistory = [],
+}: Props) {
   const coverage = getTwinCoverage(experiment);
-  const frames = useMemo(
-    () => (coverage.hasTemporalPreview ? buildTimeline(experiment) : []),
-    [experiment, coverage.hasTemporalPreview],
-  );
+  const frames = useMemo(() => {
+    if (!coverage.hasTemporalPreview) return [];
+    if (simulationHistory.length === 0) return buildTimeline(experiment);
+
+    return simulationHistory.map((snapshot, index) => {
+      const inputSummary = Object.entries(snapshot.parameters)
+        .map(([name, value]) => `${name}: ${value}`)
+        .join(", ");
+      const outputSummary = snapshot.outputs
+        .map((output) => `${output.label}: ${output.value}`)
+        .join("; ");
+
+      return {
+        id: snapshot.id,
+        label: `Run ${snapshot.runNumber}`,
+        detail: [
+          inputSummary ? `Inputs — ${inputSummary}.` : "No numeric input parameters were captured.",
+          outputSummary ? `Outputs — ${outputSummary}.` : "No output metrics were returned.",
+          snapshot.caveat,
+        ].join(" "),
+        factor: simulationHistory.length > 1 ? index / (simulationHistory.length - 1) : 1,
+        status: snapshot.classification.toUpperCase(),
+        metric: `${snapshot.outputs.length} outputs · ${new Date(snapshot.recordedAt).toLocaleTimeString()}`,
+        snapshot,
+      } satisfies TimelineFrame;
+    });
+  }, [experiment, coverage.hasTemporalPreview, simulationHistory]);
   const [frameIndex, setFrameIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const frame = frames[frameIndex] ?? {
@@ -316,6 +345,11 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
     metric: "No temporal preview",
   };
   const progress = frame.factor;
+
+  useEffect(() => {
+    setPlaying(false);
+    setFrameIndex(frames.length > 0 ? frames.length - 1 : 0);
+  }, [experiment.id, simulationHistory.length]);
 
   const step = (direction: number) => {
     setFrameIndex((current) => {
@@ -407,7 +441,7 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-400">
                 <Clock3 className="h-4 w-4" />
-                Temporal workflow preview
+                {simulationHistory.length > 0 ? "Calculation run history · temporal replay" : "Temporal workflow preview"}
               </div>
               <span className="text-[10px] font-mono text-slate-600">
                 T{frameIndex}
@@ -429,6 +463,32 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
               <div className="mt-3 text-[10px] font-mono text-cyan-300">
                 {frame.metric}
               </div>
+              {frame.snapshot && (
+                <div className="mt-4 space-y-3 border-t border-white/10 pt-3">
+                  <div>
+                    <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Captured parameters</div>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      {Object.entries(frame.snapshot.parameters).map(([name, value]) => (
+                        <div key={name} className="rounded-lg border border-slate-800 bg-slate-950/40 p-2">
+                          <div className="text-[9px] text-slate-500">{name}</div>
+                          <div className="mt-1 text-xs font-mono text-slate-200">{value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Workspace outputs · {frame.snapshot.classification}</div>
+                    <div className="mt-2 space-y-2">
+                      {frame.snapshot.outputs.map((output) => (
+                        <div key={output.label} className="flex items-start justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2">
+                          <span className="text-[10px] text-slate-400">{output.label}</span>
+                          <span className="text-right text-[10px] font-mono text-cyan-200">{output.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <input
@@ -513,7 +573,7 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
           )}
           <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-5">
             <TwinMetric icon={<Sparkles className="h-4 w-4" />} label="3D" value={coverage.has3DRepresentation ? "AVAILABLE" : "NOT ENABLED"} />
-            <TwinMetric icon={<TimerReset className="h-4 w-4" />} label="Time" value={coverage.hasTemporalPreview ? "PREVIEW" : "NOT ENABLED"} />
+            <TwinMetric icon={<TimerReset className="h-4 w-4" />} label="Time" value={coverage.hasTemporalPreview ? (simulationHistory.length > 0 ? "RUN HISTORY" : "WORKFLOW") : "NOT ENABLED"} />
             <TwinMetric icon={<Gauge className="h-4 w-4" />} label="Engine" value={engineLabel(String(experiment.engineType))} />
             <TwinMetric icon={<FastForward className="h-4 w-4" />} label="Hardware" value="NOT CONNECTED" />
           </div>
@@ -523,7 +583,7 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
       <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#070C13] px-5 py-4 sm:px-6">
         <CircleDot className="h-4 w-4 text-emerald-300" />
         <span className="text-xs text-slate-400">
-          Capability status is catalogue-driven. Workflow previews do not represent validated physical measurements, live telemetry, or hardware-connected digital twins.
+          {simulationHistory.length > 0 ? "The timeline replays recorded inputs and workspace calculation outputs from this browser session. Estimated outputs are not measured data, and the procedural 3D scene is not a state-accurate physical twin." : "Capability status is catalogue-driven. Workflow previews do not represent validated physical measurements, live telemetry, or hardware-connected digital twins."}
         </span>
       </div>
     </section>
