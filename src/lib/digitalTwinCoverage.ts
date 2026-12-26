@@ -11,7 +11,7 @@ export const CORE_TWIN_EXPERIMENT_IDS = new Set([
   "sr-flip-flop",
 ]);
 
-export type TwinCoverageKind = "core" | "asset" | "timeline" | "none";
+export type TwinCoverageKind = "core" | "preview" | "timeline" | "none";
 
 export type TwinCoverage = {
   kind: TwinCoverageKind;
@@ -56,10 +56,10 @@ export function getTwinCoverage(
   if (core) {
     return {
       kind: "core",
-      label: "Specialized circuit 3D + temporal preview",
+      label: "Specialized circuit 3D + temporal workflow preview",
       shortLabel: "CORE 3D + TIME",
       description:
-        "The original software-driven circuit workspace is available with a staged temporal preview. It is not synchronized to a physical circuit board.",
+        "The original software-driven circuit workspace is available with a staged temporal workflow preview. It responds to the software simulation, but it is not synchronized to a physical circuit board.",
       has3DRepresentation: true,
       hasTemporalPreview: true,
       simulationLinked: true,
@@ -69,14 +69,14 @@ export function getTwinCoverage(
 
   if (has3DRepresentation) {
     return {
-      kind: "asset",
+      kind: "preview",
       label: hasTemporalPreview
-        ? "Registered 3D representation + temporal preview"
-        : "Registered 3D representation",
-      shortLabel: hasTemporalPreview ? "3D + TIME" : "3D AVAILABLE",
+        ? "Registered 3D preview + temporal workflow preview"
+        : "Registered 3D preview",
+      shortLabel: hasTemporalPreview ? "3D PREVIEW + TIME" : "3D PREVIEW",
       description: hasTemporalPreview
-        ? "The catalogue registers 3D and temporal-preview capabilities. Live model-state synchronization and physical hardware connectivity are not asserted."
-        : "The catalogue registers a 3D representation. A temporal preview is not currently enabled for this experiment.",
+        ? "The catalogue enables a procedural 3D preview and staged temporal workflow preview. The scene is not necessarily an experiment-specific model; live state synchronization and physical hardware connectivity are not asserted."
+        : "The catalogue enables a procedural 3D preview. A temporal workflow preview is not currently enabled for this experiment; the scene is not a validated physical twin.",
       has3DRepresentation: true,
       hasTemporalPreview,
       simulationLinked: false,
