@@ -1523,7 +1523,6 @@ function CircuitScene({
 export default function SmartLab3D() {
   const {
     experiment,
-    inputs,
     displayInputs,
     displayOutputs,
     selectedHistoryIndex,
@@ -1534,6 +1533,7 @@ export default function SmartLab3D() {
   } = useCircuitWorkspace();
 
   const toggleInput = (name: string) => {
+    if (selectedHistoryIndex !== null) return;
     const current = displayInputs[name] ?? 0;
     setInput(name, current === 1 ? 0 : 1);
   };
@@ -1554,8 +1554,8 @@ export default function SmartLab3D() {
 
             <CircuitScene
               experimentId={experiment?.id ?? ""}
-              inputs={inputs}
-              outputs={observedOutputs}
+              inputs={displayInputs}
+              outputs={displayOutputs}
               onToggle={toggleInput}
             />
           </Canvas>
@@ -1589,7 +1589,7 @@ export default function SmartLab3D() {
                 <StateRow
                   key={name}
                   label={name}
-                  value={inputs[name] ?? 0}
+                  value={displayInputs[name] ?? 0}
                 />
               ))}
             </div>
@@ -1605,8 +1605,8 @@ export default function SmartLab3D() {
                 <StateRow
                   key={name}
                   label={name}
-                  value={observedOutputs[name] ?? 0}
-                  active={(observedOutputs[name] ?? 0) === 1}
+                  value={displayOutputs[name] ?? 0}
+                  active={(displayOutputs[name] ?? 0) === 1}
                 />
               ))}
             </div>
