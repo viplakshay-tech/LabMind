@@ -37,13 +37,13 @@ Replace DEV_PROJECT_REF with the exact ref from the development project's dashbo
 
 The current migration set is:
 
-1. 202612260001_research_workspace.sql
-2. 202612260002_research_gap_methodology.sql
-3. 202612260003_literature_screening.sql
-4. 202612260004_research_project_experiments.sql
-5. 202612260005_estimated_evidence_kind.sql
-6. 202612260006_evidence_review_state.sql
-7. 202612260007_evidence_dataset_project_integrity.sql
+1. 20261226000100_research_workspace.sql
+2. 20261226000200_research_gap_methodology.sql
+3. 20261226000300_literature_screening.sql
+4. 20261226000400_research_project_experiments.sql
+5. 20261226000500_estimated_evidence_kind.sql
+6. 20261226000600_evidence_review_state.sql
+7. 20261226000700_evidence_dataset_project_integrity.sql
 
 These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, datasets and evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, and same-project dataset references.
 
