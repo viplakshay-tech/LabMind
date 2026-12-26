@@ -607,7 +607,7 @@ export default function SmartLabPage() {
                 <MetricCard
                   label="Core Interactive"
                   value={coreCount}
-                  detail="High-fidelity circuit twins"
+                  detail="Simulation-linked circuit state replay"
                   icon={Cpu}
                 />
                 <MetricCard
@@ -1011,8 +1011,7 @@ export default function SmartLabPage() {
               {coreCount}
             </div>
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              Original high-fidelity interactive circuit twins with
-              specialized 3D hardware and 4D state history.
+              Software-simulated circuit twins whose logic model drives the 3D scene and whose recorded input/output states can be replayed over time. No physical board is connected.
             </p>
           </div>
 
@@ -1029,21 +1028,20 @@ export default function SmartLabPage() {
             </div>
             <p className="mt-1 text-xs leading-5 text-slate-500">
               Catalogue experiments marked as already having a dedicated
-              asset-backed 3D twin.
+              procedural 3D preview enabled by the experiment capability registry.
             </p>
           </div>
 
           <div className="rounded-3xl border border-slate-800 bg-[#0B1018]/75 p-5">
             <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em] text-violet-400">
               <Activity className="h-4 w-4" />
-              Universal 4D Layer
+              Temporal Workflow Previews
             </div>
             <div className="mt-3 text-2xl font-semibold text-white">
               {timeline4DCount}
             </div>
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              Experiments carrying the shared temporal experiment-session
-              timeline.
+              Catalogue experiments with a registered staged workflow preview. This does not imply a state-synchronized twin.
             </p>
           </div>
         </section>
