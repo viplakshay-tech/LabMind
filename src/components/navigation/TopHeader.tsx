@@ -36,11 +36,11 @@ export default function TopHeader() {
 
             <div>
               <div className="lab-mono text-[10px] text-slate-500">
-                RIG STATUS
+                WORKSPACE
               </div>
 
               <div className="lab-mono text-xs font-medium text-emerald-400">
-                ONLINE
+                READY
               </div>
             </div>
           </div>
@@ -50,11 +50,11 @@ export default function TopHeader() {
 
             <div>
               <div className="lab-mono text-[10px] text-slate-500">
-                CONNECTION
+                DEVICE LINK
               </div>
 
               <div className="lab-mono text-xs font-medium text-slate-200">
-                98.4%
+                NOT CONNECTED
               </div>
             </div>
           </div>
