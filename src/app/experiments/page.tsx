@@ -1374,14 +1374,16 @@ function TwinCoverageCard({
   title: string;
   count: number;
   detail: string;
-  tone: "green" | "cyan" | "violet";
+  tone: "green" | "cyan" | "violet" | "default";
 }) {
   const toneClass =
     tone === "green"
       ? "border-emerald-400/20 bg-emerald-400/5 text-emerald-300"
       : tone === "violet"
         ? "border-violet-400/20 bg-violet-400/5 text-violet-300"
-        : "border-cyan-400/20 bg-cyan-400/5 text-cyan-300";
+        : tone === "cyan"
+          ? "border-cyan-400/20 bg-cyan-400/5 text-cyan-300"
+          : "border-slate-700 bg-slate-800/30 text-slate-300";
 
   return (
     <button
