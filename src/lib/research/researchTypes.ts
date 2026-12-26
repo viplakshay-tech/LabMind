@@ -111,6 +111,40 @@ export interface ResearchDatasetProvenance {
   notes?: string;
 }
 
+export type ResearchGapStatus =
+  | "candidate"
+  | "under-review"
+  | "reviewed"
+  | "rejected";
+
+export interface ResearchGapCandidate {
+  id: string;
+  title: string;
+  description: string;
+  evidenceRationale: string;
+  sourceCitationIds: string[];
+  origin: "researcher-authored" | "ai-suggested";
+  status: ResearchGapStatus;
+  createdAt: string;
+  reviewNotes?: string;
+  reviewedAt?: string;
+}
+
+export interface ResearchMethodologyRecord {
+  id: string;
+  title: string;
+  approach: string;
+  variables: string;
+  controls: string;
+  procedure: string;
+  assumptions: string;
+  limitations: string;
+  version: string;
+  status: "draft" | "reviewed";
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ResearchEvidenceRecord {
   id: string;
   label: string;
@@ -139,6 +173,8 @@ export interface ResearchProject {
   citations: ResearchCitation[];
   datasets: ResearchDatasetProvenance[];
   evidence: ResearchEvidenceRecord[];
+  gapCandidates: ResearchGapCandidate[];
+  methodologies: ResearchMethodologyRecord[];
   tags: string[];
 }
 
@@ -172,6 +208,8 @@ export function createResearchProject(
     citations: [],
     datasets: [],
     evidence: [],
+    gapCandidates: [],
+    methodologies: [],
     tags: (input.tags ?? []).map((tag) => tag.trim()).filter(Boolean),
   };
 }
@@ -234,6 +272,26 @@ export function isResearchProject(value: unknown): value is ResearchProject {
     Array.isArray(candidate.evidence) &&
     Array.isArray(candidate.tags)
   );
+}
+
+
+export function normalizeResearchProject(
+  project: ResearchProject,
+): ResearchProject {
+  const legacy = project as ResearchProject & {
+    gapCandidates?: ResearchGapCandidate[];
+    methodologies?: ResearchMethodologyRecord[];
+  };
+
+  return {
+    ...legacy,
+    gapCandidates: Array.isArray(legacy.gapCandidates)
+      ? legacy.gapCandidates
+      : [],
+    methodologies: Array.isArray(legacy.methodologies)
+      ? legacy.methodologies
+      : [],
+  };
 }
 
 export function getEvidenceTrustLabel(kind: ResearchEvidenceKind): string {
