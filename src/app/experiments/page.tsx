@@ -457,17 +457,20 @@ export default function ExperimentsPage() {
     [],
   );
 
-  const assetTwinCount = useMemo(
-    () => allExperiments.filter((item) => getTwinCoverage(item).kind === "asset").length,
+  const preview3DCount = useMemo(
+    () => allExperiments.filter((item) => getTwinCoverage(item).kind === "preview").length,
     [],
   );
 
-  const universalTwinCount = useMemo(
-    () => allExperiments.filter((item) => getTwinCoverage(item).kind === "universal").length,
+  const temporalPreviewCount = useMemo(
+    () => allExperiments.filter((item) => getTwinCoverage(item).kind === "timeline").length,
     [],
   );
 
-  const all4DCount = allExperiments.length;
+  const twinNotEnabledCount = useMemo(
+    () => allExperiments.filter((item) => getTwinCoverage(item).kind === "none").length,
+    [],
+  );
 
   const hasActiveFilters =
     Boolean(search) ||
@@ -634,18 +637,19 @@ export default function ExperimentsPage() {
                 Digital Twin Coverage
               </div>
               <div className="mt-2 text-sm text-slate-400">
-                Every catalogue record now receives the universal 3D + 4D layer. These classes show the depth of twin implementation.
+                Coverage is reported per registered capability. A procedural 3D preview or staged timeline is not automatically a state-synchronized digital twin.
               </div>
             </div>
             <div className="rounded-full border border-emerald-400/15 bg-emerald-400/5 px-3 py-2 text-[10px] font-mono uppercase tracking-[0.14em] text-emerald-300">
-              {all4DCount} / {allExperiments.length} have 4D replay
+              {coreTwinCount} state-linked circuit twins
             </div>
           </div>
 
-          <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <TwinCoverageCard active={twinCoverage === "core"} onClick={() => { resetFilters(); setTwinCoverage("core"); }} title="Specialized Core" count={coreTwinCount} detail="Original interactive hardware 3D + specialized circuit 4D." tone="green" />
-            <TwinCoverageCard active={twinCoverage === "asset"} onClick={() => { resetFilters(); setTwinCoverage("asset"); }} title="Asset-Backed" count={assetTwinCount} detail="Existing 3D assets + new shared 4D replay layer." tone="cyan" />
-            <TwinCoverageCard active={twinCoverage === "universal"} onClick={() => { resetFilters(); setTwinCoverage("universal"); }} title="Universal Procedural" count={universalTwinCount} detail="Engine-aware 3D scene + 4D replay without a bespoke asset." tone="violet" />
+            <TwinCoverageCard active={twinCoverage === "preview"} onClick={() => { resetFilters(); setTwinCoverage("preview"); }} title="Registered 3D Preview" count={preview3DCount} detail="A procedural 3D scene is registered; it is not necessarily an experiment-specific or state-linked model." tone="cyan" />
+            <TwinCoverageCard active={twinCoverage === "timeline"} onClick={() => { resetFilters(); setTwinCoverage("timeline"); }} title="Temporal Workflow Preview" count={temporalPreviewCount} detail="A staged timeline is available without claiming state-synchronized 4D behavior." tone="violet" />
+            <TwinCoverageCard active={twinCoverage === "none"} onClick={() => { resetFilters(); setTwinCoverage("none"); }} title="Not Enabled" count={twinNotEnabledCount} detail="No registered 3D or temporal preview capability for this experiment." tone="default" />
           </div>
         </section>
 
@@ -714,23 +718,23 @@ export default function ExperimentsPage() {
               </QuickButton>
 
               <QuickButton
-                active={twinCoverage === "asset"}
+                active={twinCoverage === "preview"}
                 onClick={() => {
                   resetFilters();
-                  setTwinCoverage("asset");
+                  setTwinCoverage("preview");
                 }}
               >
-                Asset 3D + 4D
+                Registered 3D Preview
               </QuickButton>
 
               <QuickButton
-                active={twinCoverage === "universal"}
+                active={twinCoverage === "timeline"}
                 onClick={() => {
                   resetFilters();
-                  setTwinCoverage("universal");
+                  setTwinCoverage("timeline");
                 }}
               >
-                Universal Twin
+                Temporal Preview
               </QuickButton>
 
               <QuickButton
@@ -835,11 +839,12 @@ export default function ExperimentsPage() {
                 onChange={(value) =>
                   setTwinCoverage(value as "all" | TwinCoverageKind)
                 }
-                options={["core", "asset", "universal"]}
+                options={["core", "preview", "timeline", "none"]}
                 formatter={(value) => {
                   if (value === "core") return "Specialized Core 3D + 4D";
-                  if (value === "asset") return "Asset 3D + Universal 4D";
-                  return "Universal Procedural 3D + 4D";
+                  if (value === "preview") return "Registered 3D Preview";
+                  if (value === "timeline") return "Temporal Workflow Preview";
+                  return "Not Enabled";
                 }}
               />
 
@@ -929,10 +934,12 @@ export default function ExperimentsPage() {
                 <FilterBadge
                   label={
                     twinCoverage === "core"
-                      ? "Specialized Core 3D + 4D"
-                      : twinCoverage === "asset"
-                        ? "Asset 3D + Universal 4D"
-                        : "Universal Procedural 3D + 4D"
+                      ? "Simulation-linked circuit 3D + 4D replay"
+                      : twinCoverage === "preview"
+                        ? "Registered procedural 3D preview"
+                        : twinCoverage === "timeline"
+                          ? "Temporal workflow preview"
+                          : "Digital Twin capability not enabled"
                   }
                   onRemove={() => setTwinCoverage("all")}
                 />
@@ -1399,7 +1406,7 @@ function TwinBadge({
   experiment: (typeof allExperiments)[number];
 }) {
   const coverage = getTwinCoverage(experiment);
-  const tone = coverage.kind === "core" ? "green" : coverage.kind === "asset" ? "default" : "violet";
+  const tone = coverage.kind === "core" ? "green" : coverage.kind === "preview" ? "default" : "violet";
   return <Badge tone={tone}>{coverage.shortLabel}</Badge>;
 }
 
