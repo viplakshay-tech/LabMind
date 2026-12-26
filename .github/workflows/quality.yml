@@ -52,7 +52,7 @@ jobs:
           CREATE TABLE auth.users (id uuid PRIMARY KEY);
           CREATE FUNCTION auth.uid() RETURNS uuid
           LANGUAGE sql STABLE
-          AS $ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+          AS $auth_fn$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $auth_fn$;
           GRANT USAGE ON SCHEMA public, auth TO anon, authenticated;
           GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
           SQL
