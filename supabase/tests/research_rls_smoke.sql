@@ -1,0 +1,109 @@
+begin;
+
+insert into auth.users (id) values
+  ('10000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000002'),
+  ('10000000-0000-4000-8000-000000000003');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+
+insert into public.institutions (id, name, slug, created_by)
+values (
+  '20000000-0000-4000-8000-000000000001',
+  'LabMind RLS Test Institution',
+  'labmind-rls-test-institution',
+  auth.uid()
+);
+
+insert into public.institution_memberships (institution_id, user_id, role, status, joined_at)
+values
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'student', 'active', now()),
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003', 'student', 'active', now());
+
+insert into public.research_projects (id, institution_id, title, domain, research_question, mode, created_by)
+values
+  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'RLS visibility project', 'Engineering', 'Can project data be isolated?', 'computational', auth.uid()),
+  ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'Dataset isolation project', 'Engineering', 'Can evidence be scoped to project datasets?', 'computational', auth.uid());
+
+insert into public.research_project_members (project_id, user_id, role, added_by)
+values ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'editor', auth.uid());
+
+insert into public.research_datasets (id, project_id, name, source_description, created_by)
+values (
+  '40000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  'Project A dataset',
+  'Synthetic CI-only RLS fixture',
+  auth.uid()
+);
+
+-- A project editor may view their own project but must not grant editor/owner roles.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $$
+declare
+  visible_projects integer;
+begin
+  select count(*) into visible_projects
+  from public.research_projects
+  where id = '30000000-0000-4000-8000-000000000001';
+  if visible_projects <> 1 then
+    raise exception 'RLS failed: project editor could not see their project';
+  end if;
+
+  begin
+    insert into public.research_project_members (project_id, user_id, role, added_by)
+    values (
+      '30000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000003',
+      'editor',
+      auth.uid()
+    );
+    raise exception 'RLS failed: project editor escalated another member to editor';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: project editor cannot grant elevated roles';
+  end;
+end;
+$$;
+
+-- An active institution member who is not a project collaborator must not see the project.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+do $$
+declare
+  visible_projects integer;
+begin
+  select count(*) into visible_projects
+  from public.research_projects
+  where id = '30000000-0000-4000-8000-000000000001';
+  if visible_projects <> 0 then
+    raise exception 'RLS failed: non-collaborator could see a private project';
+  end if;
+  raise notice 'PASS: non-collaborator cannot see the project';
+end;
+$$;
+
+-- Evidence in project B must not reference a dataset from project A.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+do $$
+begin
+  begin
+    insert into public.research_evidence (
+      project_id, label, evidence_kind, source_description, dataset_id, created_by
+    ) values (
+      '30000000-0000-4000-8000-000000000002',
+      'Cross-project dataset reference attempt',
+      'observed',
+      'Synthetic CI-only RLS fixture',
+      '40000000-0000-4000-8000-000000000001',
+      auth.uid()
+    );
+    raise exception 'Integrity failed: evidence referenced a dataset from another project';
+  exception
+    when foreign_key_violation then
+      raise notice 'PASS: evidence cannot reference another project dataset';
+  end;
+end;
+$$;
+
+rollback;
