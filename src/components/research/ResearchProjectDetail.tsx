@@ -214,7 +214,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
 
     try {
       const response = await fetch(
-        \`/api/research/literature?q=\${encodeURIComponent(query)}\`,
+        `/api/research/literature?q=${encodeURIComponent(query)}`,
       );
       const payload = (await response.json()) as {
         error?: string;
