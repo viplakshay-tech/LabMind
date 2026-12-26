@@ -6,8 +6,9 @@ import {
   PerspectiveCamera,
   Text,
 } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { Clock3, History, Pause, Play, Radio, StepBack, StepForward } from "lucide-react";
 
 import { useCircuitWorkspace } from "@/context/CircuitWorkspaceContext";
 import {
@@ -787,7 +788,7 @@ function MultiplexerScene({
         <VirtualSwitch
           key={name}
           position={[-2.15, 0.55, -0.78 + index * 0.5]}
-          value={inputs[name] ?? 0}
+          value={displayInputs[name] ?? 0}
           label={`${name} = ${inputs[name] ?? 0}`}
           onToggle={() => onToggle(name)}
         />
@@ -1523,7 +1524,9 @@ export default function SmartLab3D() {
   const {
     experiment,
     inputs,
-    observedOutputs,
+    displayInputs,
+    displayOutputs,
+    selectedHistoryIndex,
     inputNames,
     outputNames,
     setInput,
@@ -1531,7 +1534,7 @@ export default function SmartLab3D() {
   } = useCircuitWorkspace();
 
   const toggleInput = (name: string) => {
-    const current = inputs[name] ?? 0;
+    const current = displayInputs[name] ?? 0;
     setInput(name, current === 1 ? 0 : 1);
   };
 
@@ -1557,13 +1560,19 @@ export default function SmartLab3D() {
             />
           </Canvas>
         </div>
+        <CircuitTemporalReplay />
       </div>
 
       {/* Control & Telemetry Sidebar */}
       <div className="space-y-4">
         <div className="lab-panel p-5">
-          <div className="lab-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-            VIRTUAL HARDWARE
+          <div className="flex items-center justify-between gap-2">
+            <div className="lab-mono text-[10px] uppercase tracking-[0.18em] text-primary">
+              SOFTWARE CIRCUIT MODEL
+            </div>
+            <span className="rounded-full border border-cyan-400/20 bg-cyan-400/5 px-2 py-1 text-[9px] font-mono uppercase tracking-wider text-cyan-200">
+              {selectedHistoryIndex === null ? "LIVE STATE" : "4D REPLAY"}
+            </span>
           </div>
 
           <h2 className="mt-1 text-lg font-semibold text-white">
@@ -1614,17 +1623,201 @@ export default function SmartLab3D() {
 
         <div className="lab-panel p-5">
           <div className="lab-mono text-[10px] uppercase tracking-[0.18em] text-violet-300">
-            CYBER-PHYSICAL LAYER
+            SOFTWARE DIGITAL TWIN
           </div>
 
           <p className="mt-3 text-xs leading-6 text-slate-500">
-            The 3D laboratory represents the physical circuit layer with
-            virtual DIP ICs, breadboard connections, resistors, switches,
-            LEDs, and signal paths. The same simulation engine controls
-            every experiment.
+            The circuit logic model computes outputs from the selected input state,
+            and the 3D circuit scene is rendered from those same state variables.
+            Recorded states can be replayed through the scene over time. This is a
+            software-simulated twin; no physical board or live hardware telemetry
+            is connected.
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+
+
+function CircuitTemporalReplay() {
+  const {
+    history,
+    selectedHistoryIndex,
+    selectHistoryFrame,
+  } = useCircuitWorkspace();
+  const [playing, setPlaying] = useState(false);
+
+  const latestIndex = history.length - 1;
+  const activeIndex =
+    selectedHistoryIndex === null ? latestIndex : selectedHistoryIndex;
+  const activeSnapshot = activeIndex >= 0 ? history[activeIndex] : null;
+
+  useEffect(() => {
+    if (!playing) return undefined;
+
+    const timer = window.setTimeout(() => {
+      const nextIndex = selectedHistoryIndex === null
+        ? 0
+        : selectedHistoryIndex + 1;
+
+      if (nextIndex > latestIndex) {
+        setPlaying(false);
+        return;
+      }
+
+      selectHistoryFrame(nextIndex);
+    }, 850);
+
+    return () => window.clearTimeout(timer);
+  }, [playing, selectedHistoryIndex, latestIndex, selectHistoryFrame]);
+
+  useEffect(() => {
+    if (selectedHistoryIndex === null) setPlaying(false);
+  }, [selectedHistoryIndex]);
+
+  function play() {
+    if (history.length === 0) return;
+    if (selectedHistoryIndex === null || selectedHistoryIndex >= latestIndex) {
+      selectHistoryFrame(0);
+    }
+    setPlaying(true);
+  }
+
+  function step(direction: number) {
+    if (history.length === 0) return;
+    setPlaying(false);
+    const current = selectedHistoryIndex === null
+      ? history.length
+      : selectedHistoryIndex;
+    selectHistoryFrame(Math.max(0, Math.min(latestIndex, current + direction)));
+  }
+
+  return (
+    <div className="border-t border-slate-700/30 bg-[#070D18] p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-300">
+            <History className="h-4 w-4" />
+            4D circuit state history
+          </div>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Replay saved logic states. The circuit scene above follows each selected frame.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-full border border-emerald-400/15 bg-emerald-400/5 px-2.5 py-1.5 text-[9px] font-mono uppercase tracking-wider text-emerald-200">
+          <Radio className="h-3 w-3" />
+          Software simulation
+        </div>
+      </div>
+
+      {history.length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed border-slate-700 px-4 py-5 text-center text-xs text-slate-500">
+          No state changes recorded yet. Toggle an input or reset the circuit to begin the timeline.
+        </div>
+      ) : (
+        <>
+          <div className="mt-4 rounded-xl border border-slate-800 bg-black/20 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-white">
+                  {activeSnapshot?.eventLabel ?? "Circuit state"}
+                </div>
+                <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-500">
+                  <Clock3 className="h-3 w-3" />
+                  {activeSnapshot
+                    ? new Date(activeSnapshot.timestamp).toLocaleString()
+                    : "Live state"}
+                  <span>·</span>
+                  Frame {Math.max(1, activeIndex + 1)} / {history.length}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => step(-1)}
+                  disabled={history.length < 2}
+                  className="rounded-lg border border-slate-700 p-2 text-slate-300 transition hover:border-cyan-400/30 hover:text-cyan-200 disabled:opacity-30"
+                  aria-label="Previous circuit state"
+                >
+                  <StepBack className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={playing ? () => setPlaying(false) : play}
+                  className="inline-flex min-w-24 items-center justify-center gap-2 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-200"
+                >
+                  {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {playing ? "Pause" : "Replay"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => step(1)}
+                  disabled={history.length < 2}
+                  className="rounded-lg border border-slate-700 p-2 text-slate-300 transition hover:border-cyan-400/30 hover:text-cyan-200 disabled:opacity-30"
+                  aria-label="Next circuit state"
+                >
+                  <StepForward className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false);
+                    selectHistoryFrame(null);
+                  }}
+                  className={"rounded-lg border px-3 py-2 text-[10px] font-mono uppercase tracking-wider transition " + (selectedHistoryIndex === null ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-slate-700 text-slate-300 hover:border-emerald-400/30")}
+                >
+                  Live
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="range"
+              min={0}
+              max={latestIndex}
+              step={1}
+              value={Math.max(0, activeIndex)}
+              onChange={(event) => {
+                setPlaying(false);
+                selectHistoryFrame(Number(event.target.value));
+              }}
+              className="mt-4 w-full accent-cyan-300"
+              aria-label="Circuit 4D state timeline"
+            />
+            <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-slate-600">
+              <span>EARLIEST STATE</span>
+              <span>LATEST STATE</span>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {history.slice(-12).map((snapshot, index, recent) => {
+              const absoluteIndex = history.length - recent.length + index;
+              const active = absoluteIndex === activeIndex;
+              return (
+                <button
+                  key={snapshot.timestamp + "-" + absoluteIndex}
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false);
+                    selectHistoryFrame(absoluteIndex);
+                  }}
+                  title={snapshot.eventLabel ?? "Circuit state"}
+                  className={"max-w-full truncate rounded-lg border px-2.5 py-1.5 text-[9px] font-mono transition " + (active ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-100" : "border-slate-800 text-slate-500 hover:border-slate-600")}
+                >
+                  {String(absoluteIndex + 1).padStart(2, "0")} · {snapshot.eventLabel ?? "State"}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <p className="mt-3 text-[9px] leading-4 text-slate-600">
+        Up to 80 states are retained in this browser per circuit experiment. Historical frames are read-only; choose Live before making new input changes. No physical hardware is connected.
+      </p>
     </div>
   );
 }
