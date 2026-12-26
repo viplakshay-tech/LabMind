@@ -16,6 +16,22 @@ type Institution = {
   role: string;
 };
 
+function getConfiguredProjectRef(): string {
+  const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  if (!configuredUrl) return "not configured";
+
+  try {
+    const hostname = new URL(configuredUrl).hostname;
+    return hostname.endsWith(".supabase.co")
+      ? hostname.slice(0, -".supabase.co".length)
+      : hostname;
+  } catch {
+    return "unrecognized endpoint";
+  }
+}
+
+const CONFIGURED_PROJECT_REF = getConfiguredProjectRef();
+
 const INSTITUTION_TYPES = [
   ["university", "University"],
   ["college", "College"],
@@ -81,6 +97,7 @@ export default function ResearchAccountPanel() {
   const [institutionName, setInstitutionName] = useState("");
   const [institutionType, setInstitutionType] = useState("university");
   const [busy, setBusy] = useState(false);
+  const [developmentProjectConfirmed, setDevelopmentProjectConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -168,6 +185,10 @@ export default function ResearchAccountPanel() {
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!developmentProjectConfirmed) {
+      setError("Confirm in the Supabase dashboard that this endpoint belongs to the LabMind development/staging project before signing in or creating an account.");
+      return;
+    }
     setBusy(true);
     setError("");
     setMessage("");
@@ -223,6 +244,10 @@ export default function ResearchAccountPanel() {
 
   async function handleCreateInstitution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!developmentProjectConfirmed) {
+      setError("Confirm the development/staging project before creating an institution.");
+      return;
+    }
     if (!user || !institutionName.trim()) return;
 
     const slug = makeSlug(institutionName);
@@ -323,6 +348,32 @@ export default function ResearchAccountPanel() {
         </div>
       )}
 
+      {status !== "checking" && status !== "unconfigured" && (
+        <div className="mt-5 rounded-2xl border border-amber-400/15 bg-amber-400/5 p-4">
+          <div className="text-[9px] font-mono uppercase tracking-wider text-amber-200">
+            Verify the target before using cloud Auth
+          </div>
+          <div className="mt-2 text-xs text-slate-300">
+            Configured Supabase project ref: <code className="rounded bg-black/30 px-1.5 py-0.5 text-cyan-200">{CONFIGURED_PROJECT_REF}</code>
+          </div>
+          <p className="mt-2 text-[10px] leading-5 text-slate-500">
+            Compare this ref with the project URL and environment label in the Supabase dashboard. Do not continue if this is production or you are unsure.
+            <a href="https://supabase.com/dashboard/projects" target="_blank" rel="noreferrer" className="ml-1 text-cyan-300 hover:text-cyan-100">
+              Open project list
+            </a>
+          </p>
+          <label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-amber-100/90">
+            <input
+              type="checkbox"
+              checked={developmentProjectConfirmed}
+              onChange={(event) => setDevelopmentProjectConfirmed(event.target.checked)}
+              className="mt-1 accent-cyan-300"
+            />
+            I checked the Supabase dashboard and confirm this endpoint is the LabMind development/staging project.
+          </label>
+        </div>
+      )}
+
       {status === "signed-out" && (
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <form onSubmit={handleAuth} className="space-y-3">
@@ -370,7 +421,7 @@ export default function ResearchAccountPanel() {
             </label>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || !developmentProjectConfirmed}
               className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-xs font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-50"
             >
               {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : mode === "sign-in" ? <LogIn className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
@@ -459,7 +510,7 @@ export default function ResearchAccountPanel() {
               </div>
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || !developmentProjectConfirmed}
                 className="mt-3 inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-xs font-semibold text-slate-950 hover:bg-cyan-200 disabled:opacity-50"
               >
                 {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Building2 className="h-4 w-4" />}
