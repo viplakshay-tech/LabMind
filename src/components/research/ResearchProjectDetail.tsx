@@ -1111,36 +1111,6 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
 }
 
 
-function isExperimentRunSnapshot(
-  value: unknown,
-): value is ExperimentRunSnapshot {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as Partial<ExperimentRunSnapshot>;
-
-  return (
-    typeof candidate.id === "string" &&
-    typeof candidate.runNumber === "number" &&
-    Number.isFinite(candidate.runNumber) &&
-    typeof candidate.recordedAt === "string" &&
-    Boolean(candidate.parameters) &&
-    typeof candidate.parameters === "object" &&
-    !Array.isArray(candidate.parameters) &&
-    Object.values(candidate.parameters).every(
-      (parameter) => typeof parameter === "number" && Number.isFinite(parameter),
-    ) &&
-    Array.isArray(candidate.outputs) &&
-    candidate.outputs.every(
-      (output) =>
-        Boolean(output) &&
-        typeof output.label === "string" &&
-        typeof output.value === "string",
-    ) &&
-    (candidate.classification === "calculated" ||
-      candidate.classification === "estimated") &&
-    typeof candidate.caveat === "string"
-  );
-}
-
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
