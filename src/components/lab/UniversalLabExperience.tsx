@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import UniversalDigitalTwin from "@/components/smart-lab/UniversalDigitalTwin";
 import UniversalLabWorkspace from "@/components/lab/UniversalLabWorkspace";
 import type { LabCatalogExperiment } from "@/data/labCatalog";
-import type { ExperimentRunSnapshot } from "@/lib/digitalTwinState";
+import { isExperimentRunSnapshot, type ExperimentRunSnapshot } from "@/lib/digitalTwinState";
 
 export default function UniversalLabExperience({
   experiment,
@@ -23,22 +23,7 @@ export default function UniversalLabExperience({
       if (stored) {
         const parsed: unknown = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          const valid = parsed.filter(
-            (entry): entry is ExperimentRunSnapshot =>
-              Boolean(
-                entry &&
-                  typeof entry === "object" &&
-                  typeof entry.id === "string" &&
-                  typeof entry.runNumber === "number" &&
-                  typeof entry.recordedAt === "string" &&
-                  entry.parameters &&
-                  typeof entry.parameters === "object" &&
-                  Array.isArray(entry.outputs) &&
-                  (entry.classification === "calculated" ||
-                    entry.classification === "estimated") &&
-                  typeof entry.caveat === "string",
-              ),
-          );
+          const valid = parsed.filter(isExperimentRunSnapshot);
           setHistory(valid.slice(-24));
         }
       }
