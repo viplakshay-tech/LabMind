@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { CircuitWorkspaceProvider } from "@/context/CircuitWorkspaceContext";
 import SmartLab3D from "@/components/smart-lab/SmartLab3D";
-import UniversalDigitalTwin from "@/components/smart-lab/UniversalDigitalTwin";
 import UniversalLabExperience from "@/components/lab/UniversalLabExperience";
 import AttachExperimentToResearch from "@/components/research/AttachExperimentToResearch";
 import { catalogExperiments } from "@/data/labCatalog";
@@ -187,12 +186,6 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
           />
         )}
 
-        {isCoreCircuit && (
-          <UniversalDigitalTwin
-            key={resolvedExperiment.id}
-            experiment={resolvedExperiment}
-          />
-        )}
       </div>
     </main>
   );
