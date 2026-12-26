@@ -48,6 +48,7 @@ const EVIDENCE_KINDS: ResearchEvidenceKind[] = [
   "observed",
   "simulated",
   "calculated",
+  "estimated",
   "predicted",
   "ai-generated",
 ];
@@ -455,15 +456,23 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
         }));
 
       const circuitEvidence: ResearchEvidenceRecord[] = circuitSnapshots
-        .map((snapshot, index) => ({
+        .map((snapshot) => ({
           snapshot,
-          snapshotId: `${snapshot.experimentId}:${snapshot.timestamp}:${index}`,
+          snapshotId:
+            snapshot.id ??
+            [
+              snapshot.experimentId,
+              snapshot.timestamp,
+              JSON.stringify(snapshot.inputs),
+              JSON.stringify(snapshot.observedOutputs),
+              JSON.stringify(snapshot.faults),
+            ].join(":"),
         }))
         .filter(({ snapshotId }) => !existingIds.has(snapshotId))
         .map(({ snapshot, snapshotId }, index) => ({
           id: window.crypto.randomUUID(),
           label: `${link.title} · Circuit state ${index + 1}`,
-          kind: "simulated",
+          kind: "simulated" as const,
           sourceDescription: [
             "Imported from the deterministic LabMind digital-circuit simulation.",
             snapshot.eventLabel ?? "Circuit state transition.",
