@@ -1548,7 +1548,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                         <span>Recorded {new Date(record.createdAt).toLocaleString()}</span>
                         {record.methodVersion && <span>Method: {record.methodVersion}</span>}
                       </div>
-                      {record.payload?.snapshotId && (
+                      {typeof record.payload?.snapshotId === "string" && (
                         <details className="mt-3 rounded-xl border border-slate-800 bg-black/20 p-3">
                           <summary className="cursor-pointer text-[10px] font-mono uppercase tracking-wider text-cyan-300">
                             View captured run inputs and outputs
