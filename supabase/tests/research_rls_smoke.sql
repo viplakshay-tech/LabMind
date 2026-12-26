@@ -67,7 +67,7 @@ values (
 
 -- A project editor may view their own project but must not grant editor/owner roles.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-do $$
+do $project_editor_test$
 declare
   visible_projects integer;
 begin
@@ -102,7 +102,7 @@ begin
       raise notice 'PASS: project creator cannot be replaced by an editor';
   end;
 end;
-$;
+$project_editor_test$;
 
 -- An institution admin cannot promote another member to owner/admin.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
@@ -172,7 +172,7 @@ $suspended_member_test$;
 
 -- An active institution member who is not a project collaborator must not see the project.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-do $$
+do $non_collaborator_test$
 declare
   visible_projects integer;
 begin
@@ -184,11 +184,11 @@ begin
   end if;
   raise notice 'PASS: non-collaborator cannot see the project';
 end;
-$$;
+$non_collaborator_test$;
 
 -- Evidence in project B must not reference a dataset from project A.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-do $$
+do $cross_project_dataset_test$
 begin
   begin
     insert into public.research_evidence (
@@ -207,6 +207,6 @@ begin
       raise notice 'PASS: evidence cannot reference another project dataset';
   end;
 end;
-$$;
+$cross_project_dataset_test$;
 
 rollback;
