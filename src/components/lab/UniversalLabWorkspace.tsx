@@ -532,12 +532,12 @@ export default function UniversalLabWorkspace({
   const runExperiment = () => {
     const nextRunNumber = runs + 1;
     const nextResults = calculateResults(experiment.engineType, fields);
-    const parameters = Object.fromEntries(
-      fields
-        .filter((field) => field.value.trim() !== "")
-        .map((field) => [field.label, Number(field.value)])
-        .filter(([, value]) => Number.isFinite(value)),
-    ) as Record<string, number>;
+    const parameters: Record<string, number> = {};
+    for (const field of fields) {
+      if (!field.value.trim()) continue;
+      const value = Number(field.value);
+      if (Number.isFinite(value)) parameters[field.label] = value;
+    }
 
     setStatus("RUNNING");
     setRuns(nextRunNumber);
