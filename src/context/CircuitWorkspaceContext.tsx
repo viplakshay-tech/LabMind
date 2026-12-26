@@ -79,6 +79,26 @@ function circuitWorkspaceReducer(
       };
     }
 
+    case "RESTORE_SNAPSHOT": {
+      if (
+        state.experiment?.id !== action.snapshot.experimentId ||
+        !state.experiment
+      ) {
+        return state;
+      }
+
+      const inputs = { ...action.snapshot.inputs };
+      const faults = action.snapshot.faults.map((fault) => ({ ...fault }));
+
+      return {
+        ...state,
+        inputs,
+        faults,
+        eventLabel: "Restored saved circuit state",
+        ...recompute(state.experiment, inputs, faults),
+      };
+    }
+
     case "SET_INPUT": {
       const normalizedValue = action.value === 1 ? 1 : 0;
       const inputs = {
@@ -224,12 +244,19 @@ export function CircuitWorkspaceProvider({
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setHistory(
-            parsed
-              .filter(isCircuitWorkspaceSnapshot)
-              .filter((snapshot) => snapshot.experimentId === experiment.id)
-              .slice(-HISTORY_LIMIT),
-          );
+          const restoredHistory = parsed
+            .filter(isCircuitWorkspaceSnapshot)
+            .filter((snapshot) => snapshot.experimentId === experiment.id)
+            .slice(-HISTORY_LIMIT);
+
+          setHistory(restoredHistory);
+          const latestSnapshot = restoredHistory[restoredHistory.length - 1];
+          if (latestSnapshot) {
+            dispatch({
+              type: "RESTORE_SNAPSHOT",
+              snapshot: latestSnapshot,
+            });
+          }
         }
       }
     } catch {
