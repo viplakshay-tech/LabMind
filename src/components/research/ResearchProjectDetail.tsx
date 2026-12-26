@@ -345,7 +345,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
               <Panel title="Research question" icon={Target}>
                 <p className="text-sm leading-7 text-slate-200">{project.researchQuestion}</p>
               </Panel>
-              <Panel title="Working hypothesis" icon={LightBulbIcon}>
+              <Panel title="Working hypothesis" icon={FlaskConical}>
                 <p className="text-sm leading-7 text-slate-300">
                   {project.hypothesis || "No hypothesis recorded yet. A hypothesis should remain a testable proposition, not an asserted result."}
                 </p>
@@ -653,6 +653,3 @@ function EmptyState({
   );
 }
 
-function LightBulbIcon() {
-  return <Target className="h-4 w-4" />;
-}
