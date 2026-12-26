@@ -2,6 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
+import type { ResearchProject } from "@/lib/research/researchTypes";
+import {
+  backUpResearchProjectsToInstitution,
+  loadResearchProjectsFromInstitution,
+} from "@/lib/research/supabaseResearchRepository";
 import { Building2, CheckCircle2, CloudOff, LoaderCircle, LogIn, LogOut, ShieldCheck, UserPlus } from "lucide-react";
 
 import { supabase, supabaseConfigured } from "@/lib/supabase";
@@ -86,7 +91,13 @@ function makeSlug(value: string): string {
     .slice(0, 52);
 }
 
-export default function ResearchAccountPanel() {
+export default function ResearchAccountPanel({
+  localProjects,
+  onRestoreCloudProjects,
+}: {
+  localProjects: ResearchProject[];
+  onRestoreCloudProjects: (projects: ResearchProject[]) => void;
+}) {
   const [status, setStatus] = useState<AccountStatus>("checking");
   const [user, setUser] = useState<User | null>(null);
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
@@ -97,6 +108,9 @@ export default function ResearchAccountPanel() {
   const [institutionName, setInstitutionName] = useState("");
   const [institutionType, setInstitutionType] = useState("university");
   const [busy, setBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState("");
   const [developmentProjectConfirmed, setDevelopmentProjectConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -299,6 +313,82 @@ export default function ResearchAccountPanel() {
     }
   }
 
+  async function handleBackupLocalProjects() {
+    if (!developmentProjectConfirmed || !activeInstitutionId || !user) {
+      setError("Verify the development project and select an active institution before backing up.");
+      return;
+    }
+    if (localProjects.length === 0) {
+      setBackupMessage("There are no local research projects to back up.");
+      return;
+    }
+
+    setBackupBusy(true);
+    setError("");
+    setBackupMessage("");
+
+    try {
+      const result = await backUpResearchProjectsToInstitution(
+        localProjects,
+        activeInstitutionId,
+      );
+      const failureSummary = result.failures
+        .slice(0, 3)
+        .map((failure) => failure.title + ": " + failure.reason)
+        .join(" · ");
+
+      if (result.failures.length > 0) {
+        setBackupMessage(
+          "Backed up " + result.saved + " of " + localProjects.length +
+          " projects. " + failureSummary,
+        );
+      } else {
+        setBackupMessage(
+          "Backed up " + result.saved +
+          " research projects and their current child records to the selected institution.",
+        );
+      }
+    } catch (backupError) {
+      setError(
+        backupError instanceof Error
+          ? backupError.message
+          : "Research backup failed.",
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function handleRestoreCloudProjects() {
+    if (!developmentProjectConfirmed || !activeInstitutionId || !user) {
+      setError("Verify the development project and select an active institution before restoring.");
+      return;
+    }
+
+    setRestoreBusy(true);
+    setError("");
+    setBackupMessage("");
+
+    try {
+      const remoteProjects = await loadResearchProjectsFromInstitution(
+        activeInstitutionId,
+      );
+      onRestoreCloudProjects(remoteProjects);
+      setBackupMessage(
+        "Loaded " + remoteProjects.length +
+        " cloud research projects into this browser. Existing local projects with matching IDs were refreshed.",
+      );
+    } catch (restoreError) {
+      setError(
+        restoreError instanceof Error
+          ? restoreError.message
+          : "Unable to restore cloud research projects.",
+      );
+    } finally {
+      setRestoreBusy(false);
+    }
+  }
+
   function selectInstitution(institutionId: string) {
     setActiveInstitutionId(institutionId);
     window.localStorage.setItem(
@@ -477,6 +567,34 @@ export default function ResearchAccountPanel() {
               <div className="mt-2 text-[10px] text-slate-500">
                 {institutions.length} active institution membership{institutions.length === 1 ? "" : "s"} found.
               </div>
+              <div className="mt-4 border-t border-slate-800 pt-4">
+                <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">
+                  One-time research transfer
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleBackupLocalProjects}
+                    disabled={backupBusy || !developmentProjectConfirmed || localProjects.length === 0}
+                    className="inline-flex items-center gap-2 rounded-lg bg-cyan-300 px-3 py-2 text-[10px] font-semibold text-slate-950 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {backupBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CloudOff className="h-3.5 w-3.5" />}
+                    Back up {localProjects.length} local project{localProjects.length === 1 ? "" : "s"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRestoreCloudProjects}
+                    disabled={restoreBusy || !developmentProjectConfirmed}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-[10px] text-slate-300 hover:border-cyan-400/30 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {restoreBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Building2 className="h-3.5 w-3.5" />}
+                    Load cloud projects
+                  </button>
+                </div>
+                <p className="mt-2 text-[9px] leading-5 text-slate-600">
+                  Backup is a one-time, repeatable upload of the current browser records. Edits are not automatically synchronized; run backup again after local changes.
+                </p>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleCreateInstitution} className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
@@ -521,6 +639,11 @@ export default function ResearchAccountPanel() {
         </div>
       )}
 
+      {backupMessage && (
+        <p role="status" className="mt-4 rounded-xl border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs text-cyan-100/80">
+          {backupMessage}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">
           {error}
