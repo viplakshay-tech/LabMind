@@ -210,6 +210,27 @@ returns boolean language sql stable security definer set search_path = public, a
   );
 $;
 
+create or replace function public.is_active_project_institution_member(
+  target_project_id uuid,
+  target_user_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, auth
+as $
+  select exists (
+    select 1
+    from public.research_projects project
+    join public.institution_memberships membership
+      on membership.institution_id = project.institution_id
+    where project.id = target_project_id
+      and membership.user_id = target_user_id
+      and membership.status = 'active'
+  );
+$;
+
 create or replace function public.research_bootstrap_institution_owner()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -298,30 +319,14 @@ create policy "Project editors can add project members" on public.research_proje
 for insert with check (
   added_by = auth.uid()
   and public.can_edit_research_project(project_id)
-  and exists (
-    select 1
-    from public.research_projects project
-    join public.institution_memberships membership
-      on membership.institution_id = project.institution_id
-    where project.id = research_project_members.project_id
-      and membership.user_id = research_project_members.user_id
-      and membership.status = 'active'
-  )
+  and public.is_active_project_institution_member(project_id, user_id)
 );
 drop policy if exists "Project owners can update project members" on public.research_project_members;
 create policy "Project owners can update project members" on public.research_project_members
 for update using (public.can_manage_research_project(project_id))
 with check (
   public.can_manage_research_project(project_id)
-  and exists (
-    select 1
-    from public.research_projects project
-    join public.institution_memberships membership
-      on membership.institution_id = project.institution_id
-    where project.id = research_project_members.project_id
-      and membership.user_id = research_project_members.user_id
-      and membership.status = 'active'
-  )
+  and public.is_active_project_institution_member(project_id, user_id)
 );
 drop policy if exists "Project owners can remove members" on public.research_project_members;
 create policy "Project owners can remove members" on public.research_project_members
