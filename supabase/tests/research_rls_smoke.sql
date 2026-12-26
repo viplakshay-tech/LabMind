@@ -1,7 +1,7 @@
 begin;
 
 -- Grants and RLS are separate controls; verify the migration grants explicitly.
-do $
+do $preflight$
 begin
   if has_table_privilege('anon', 'public.research_projects', 'select')
      or has_table_privilege('anon', 'public.research_projects', 'insert') then
@@ -25,7 +25,7 @@ begin
 
   raise notice 'PASS: table grants and helper-function execute grants are restricted';
 end;
-$;
+$preflight$;
 
 insert into auth.users (id) values
   ('10000000-0000-4000-8000-000000000001'),
