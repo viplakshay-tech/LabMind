@@ -62,13 +62,6 @@ jobs:
             echo "Applying ${migration}"
             psql -v ON_ERROR_STOP=1 -f "${migration}"
           done
-      - name: Grant Supabase-style test role table access
-        run: |
-          psql -v ON_ERROR_STOP=1 <<'SQL'
-          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
-          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated;
-          SQL
       - name: Verify research RLS boundaries and tenant integrity
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/research_rls_smoke.sql
   quality:
