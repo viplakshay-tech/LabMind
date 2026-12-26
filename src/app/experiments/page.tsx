@@ -704,7 +704,7 @@ export default function ExperimentsPage() {
                   resetFilters();
                 }}
               >
-                All 3D + 4D
+                All coverage classes
               </QuickButton>
 
               <QuickButton
