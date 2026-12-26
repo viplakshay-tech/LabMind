@@ -4,13 +4,12 @@ import type {
 } from "@/types/circuitWorkspace";
 
 function isNumericRecord(value: unknown): value is Record<string, number> {
-  return (
-    Boolean(value) &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.values(value).every(
-      (item) => typeof item === "number" && Number.isFinite(item),
-    )
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  return Object.values(value as Record<string, unknown>).every(
+    (item) => typeof item === "number" && Number.isFinite(item),
   );
 }
 
