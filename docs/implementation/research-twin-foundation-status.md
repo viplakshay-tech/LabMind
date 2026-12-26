@@ -19,6 +19,9 @@ This status separates committed code from deployed infrastructure. A migration f
 - Links from experiment workspaces to research projects.
 - Import of saved experiment runs and core circuit-state snapshots into project evidence with origin and captured payload retained.
 - Markdown report and JSON export.
+- Supabase Auth sign-in/sign-up, active institution selection, and first-institution creation with an explicit project-ref confirmation guard.
+- One-time, repeatable manual backup and restore of local research projects to/from a selected institution; creator/linker provenance is preserved on repeated backups.
+- Source-grounded AI research-gap suggestions. The endpoint requires an authenticated Supabase session, accepts only references marked researcher-verified and included, whitelists source IDs, and creates provisional ai-suggested candidates only when the researcher chooses to save them.
 
 ### Digital Twin foundation
 
@@ -36,14 +39,14 @@ This status separates committed code from deployed infrastructure. A migration f
 
 ## Not yet deployed or connected
 
-- No Supabase project has been linked or identified from the repository.
+- No Supabase project has been linked or identified from the repository; actual Auth and backup/restore behavior has not been verified against a LabMind development project.
 - No migrations have been applied to a Supabase project.
-- The Research Workspace is not yet wired to Supabase authenticated reads/writes.
+- Manual authenticated research backup/restore is implemented, but automatic/background sync, conflict resolution, deletion propagation, and offline sync are not implemented.
 - Browser-local projects and experiment histories do not sync between users or devices.
-- Institution onboarding, invitations, administration UI, and persistent project collaboration are not implemented.
+- Institution sign-up/selection/creation is implemented; invitations, administration UI, and persistent project collaboration management are not implemented.
 - Dataset binary upload, private Storage, checksum verification, and retention controls are not implemented.
 - Crossref gives metadata, not full text or source verification.
-- AI-generated research-gap suggestions are not integrated; candidates are researcher-authored in this slice.
+- AI gap suggestions are integrated as a provisional, source-ID-whitelisted workflow; only researcher-verified included sources are supplied, and saving a suggestion creates an ai-suggested candidate requiring human review.
 - Generic non-core 3D scenes remain procedural previews, not experiment-specific state-synchronized twins.
 - No physical hardware adapters or live telemetry are connected.
 - CI is configured, but a green lint/type-check/build result is not claimed until a completed run confirms it.
@@ -51,7 +54,7 @@ This status separates committed code from deployed infrastructure. A migration f
 ## Next implementation sequence
 
 1. Complete lint, TypeScript, and production-build checks.
-2. Identify and link a dedicated development Supabase project; review migration history and dry-run before applying migrations.
+2. Identify and link a dedicated development Supabase project; review migration history and dry-run all eight migrations before applying them.
 3. Test tenant isolation and role escalation in development.
 4. Implement an authenticated Supabase persistence adapter and institution onboarding.
 5. Add private dataset storage and server-side access checks.
