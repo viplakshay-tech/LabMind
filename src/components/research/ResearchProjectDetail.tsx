@@ -1,0 +1,658 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  CircleDot,
+  Clock3,
+  Database,
+  FileCheck2,
+  FileText,
+  FlaskConical,
+  Link2,
+  ShieldAlert,
+  ShieldCheck,
+  Target,
+} from "lucide-react";
+
+import {
+  advanceResearchProject,
+  getEvidenceTrustLabel,
+  getResearchProgress,
+  isResearchProject,
+  RESEARCH_STAGES,
+  type ResearchCitation,
+  type ResearchDatasetProvenance,
+  type ResearchEvidenceKind,
+  type ResearchEvidenceRecord,
+  type ResearchProject,
+} from "@/lib/research/researchTypes";
+
+const STORAGE_KEY = "labmind.research-projects.v1";
+
+type TabId = "overview" | "literature" | "datasets" | "evidence";
+
+const EVIDENCE_KINDS: ResearchEvidenceKind[] = [
+  "observed",
+  "simulated",
+  "calculated",
+  "predicted",
+  "ai-generated",
+];
+
+export default function ResearchProjectDetail({ projectId }: { projectId: string }) {
+  const [projects, setProjects] = useState<ResearchProject[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+  const [storageWarning, setStorageWarning] = useState("");
+  const [tab, setTab] = useState<TabId>("overview");
+  const [citationDraft, setCitationDraft] = useState({
+    title: "",
+    authors: "",
+    year: "",
+    doi: "",
+    url: "",
+  });
+  const [datasetDraft, setDatasetDraft] = useState({
+    name: "",
+    source: "",
+    collectedAt: "",
+    license: "",
+    units: "",
+    notes: "",
+  });
+  const [evidenceDraft, setEvidenceDraft] = useState({
+    label: "",
+    kind: "observed" as ResearchEvidenceKind,
+    sourceDescription: "",
+    methodVersion: "",
+  });
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setProjects(parsed.filter(isResearchProject));
+      }
+    } catch {
+      setStorageWarning("Research drafts could not be loaded from browser storage.");
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    } catch {
+      setStorageWarning("Browser storage is unavailable; changes may not persist after closing this page.");
+    }
+  }, [hydrated, projects]);
+
+  const project = projects.find((item) => item.id === projectId) ?? null;
+
+  function updateCurrent(
+    transform: (current: ResearchProject) => ResearchProject,
+  ) {
+    const now = new Date().toISOString();
+    setProjects((current) =>
+      current.map((item) =>
+        item.id === projectId
+          ? { ...transform(item), updatedAt: now }
+          : item,
+      ),
+    );
+  }
+
+  function addCitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!citationDraft.title.trim()) return;
+
+    const citation: ResearchCitation = {
+      id: window.crypto.randomUUID(),
+      title: citationDraft.title.trim(),
+      authors: citationDraft.authors.trim() || undefined,
+      year: citationDraft.year ? Number(citationDraft.year) : undefined,
+      doi: citationDraft.doi.trim() || undefined,
+      url: citationDraft.url.trim() || undefined,
+      verification: "unverified",
+    };
+
+    updateCurrent((current) => ({
+      ...current,
+      citations: [...current.citations, citation],
+    }));
+    setCitationDraft({ title: "", authors: "", year: "", doi: "", url: "" });
+  }
+
+  function verifyCitation(citationId: string) {
+    updateCurrent((current) => ({
+      ...current,
+      citations: current.citations.map((citation) =>
+        citation.id === citationId
+          ? { ...citation, verification: "researcher-verified" }
+          : citation,
+      ),
+    }));
+  }
+
+  function addDataset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!datasetDraft.name.trim() || !datasetDraft.source.trim()) return;
+
+    const units = Object.fromEntries(
+      datasetDraft.units
+        .split(";")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .map((entry) => {
+          const separator = entry.indexOf(":");
+          return separator < 0
+            ? [entry, "unspecified"]
+            : [entry.slice(0, separator).trim(), entry.slice(separator + 1).trim()];
+        })
+        .filter(([key]) => key),
+    );
+
+    const dataset: ResearchDatasetProvenance = {
+      id: window.crypto.randomUUID(),
+      name: datasetDraft.name.trim(),
+      source: datasetDraft.source.trim(),
+      collectedAt: datasetDraft.collectedAt || undefined,
+      importedAt: new Date().toISOString(),
+      license: datasetDraft.license.trim() || undefined,
+      units,
+      notes: datasetDraft.notes.trim() || undefined,
+    };
+
+    updateCurrent((current) => ({
+      ...current,
+      datasets: [...current.datasets, dataset],
+    }));
+    setDatasetDraft({
+      name: "",
+      source: "",
+      collectedAt: "",
+      license: "",
+      units: "",
+      notes: "",
+    });
+  }
+
+  function addEvidence(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!evidenceDraft.label.trim() || !evidenceDraft.sourceDescription.trim()) return;
+
+    const evidence: ResearchEvidenceRecord = {
+      id: window.crypto.randomUUID(),
+      label: evidenceDraft.label.trim(),
+      kind: evidenceDraft.kind,
+      sourceDescription: evidenceDraft.sourceDescription.trim(),
+      createdAt: new Date().toISOString(),
+      validated: false,
+      validationNotes: undefined,
+      methodVersion: evidenceDraft.methodVersion.trim() || undefined,
+    };
+
+    updateCurrent((current) => ({
+      ...current,
+      evidence: [...current.evidence, evidence],
+    }));
+    setEvidenceDraft({
+      label: "",
+      kind: "observed",
+      sourceDescription: "",
+      methodVersion: "",
+    });
+  }
+
+  function recordEvidenceReview(evidenceId: string) {
+    const note = (reviewNotes[evidenceId] ?? "").trim();
+    if (!note) return;
+
+    updateCurrent((current) => ({
+      ...current,
+      evidence: current.evidence.map((record) =>
+        record.id === evidenceId
+          ? { ...record, validated: true, validationNotes: note }
+          : record,
+      ),
+    }));
+    setReviewNotes((current) => ({ ...current, [evidenceId]: "" }));
+  }
+
+  function advanceStage() {
+    updateCurrent((current) => advanceResearchProject(current, new Date().toISOString()));
+  }
+
+  if (!hydrated) {
+    return (
+      <main className="min-h-[calc(100vh-4rem)] bg-[#070B12] px-4 py-10 text-white">
+        <div className="mx-auto max-w-5xl rounded-2xl border border-slate-800 bg-[#0B111A] p-8 text-center text-sm text-slate-500">
+          Loading research record...
+        </div>
+      </main>
+    );
+  }
+
+  if (!project) {
+    return (
+      <main className="min-h-[calc(100vh-4rem)] bg-[#070B12] px-4 py-10 text-white">
+        <div className="mx-auto max-w-2xl rounded-3xl border border-slate-800 bg-[#0B111A] p-8 text-center">
+          <ShieldAlert className="mx-auto h-8 w-8 text-amber-300" />
+          <h1 className="mt-4 text-xl font-semibold">Research record not found</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            This project may have been created in another browser or its local draft may have been cleared.
+          </p>
+          <Link href="/research" className="mt-5 inline-flex items-center gap-2 rounded-xl border border-cyan-400/20 px-4 py-2.5 text-sm text-cyan-200">
+            <ArrowLeft className="h-4 w-4" />
+            Back to Research Workspace
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const currentStageIndex = RESEARCH_STAGES.findIndex((item) => item.id === project.stage);
+  const currentStage = RESEARCH_STAGES[currentStageIndex];
+  const progress = getResearchProgress(project.stage);
+  const isArchived = project.status === "archived";
+  const isPaused = project.status === "on-hold";
+
+  const tabs: Array<{ id: TabId; label: string; count?: number; icon: typeof BookOpen }> = [
+    { id: "overview", label: "Overview", icon: Target },
+    { id: "literature", label: "Literature", count: project.citations.length, icon: BookOpen },
+    { id: "datasets", label: "Datasets", count: project.datasets.length, icon: Database },
+    { id: "evidence", label: "Evidence", count: project.evidence.length, icon: FileCheck2 },
+  ];
+
+  return (
+    <main className="min-h-[calc(100vh-4rem)] bg-[#070B12] px-4 py-7 text-white sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+        <Link href="/research" className="inline-flex items-center gap-2 text-xs text-slate-500 transition hover:text-cyan-200">
+          <ArrowLeft className="h-4 w-4" />
+          Research Workspace
+        </Link>
+
+        <header className="mt-4 rounded-3xl border border-cyan-400/15 bg-gradient-to-br from-[#102331] via-[#0C1520] to-[#0A0E16] p-6 md:p-8">
+          <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-start">
+            <div className="max-w-4xl">
+              <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em] text-cyan-300">
+                <BookOpen className="h-4 w-4" />
+                Research project record
+                <span className="rounded-full border border-slate-700 px-2 py-1 text-slate-400">{project.status}</span>
+              </div>
+              <h1 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">{project.title}</h1>
+              <p className="mt-2 text-sm text-slate-400">{project.domain} · {project.mode}</p>
+              {project.summary && <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300">{project.summary}</p>}
+            </div>
+
+            <div className="min-w-[220px] rounded-2xl border border-white/10 bg-black/20 p-4">
+              <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                <span>Lifecycle progress</span>
+                <span className="text-cyan-300">{progress}%</span>
+              </div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-violet-400" style={{ width: progress + "%" }} />
+              </div>
+              <div className="mt-3 text-sm font-semibold text-white">{currentStage.title}</div>
+              <div className="mt-1 text-xs leading-5 text-slate-500">{currentStage.exitCriteria}</div>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {RESEARCH_STAGES.map((stage, index) => {
+              const complete = index < currentStageIndex;
+              const active = index === currentStageIndex;
+              return (
+                <div key={stage.id} className={"flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[9px] font-mono uppercase tracking-wider " + (active ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-200" : complete ? "border-emerald-400/20 bg-emerald-400/5 text-emerald-300" : "border-slate-800 text-slate-600")}>
+                  {complete ? <CheckCircle2 className="h-3 w-3" /> : <CircleDot className="h-3 w-3" />}
+                  {stage.title}
+                </div>
+              );
+            })}
+          </div>
+        </header>
+
+        <nav className="mt-5 flex flex-wrap gap-2" aria-label="Research record sections">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={"inline-flex items-center gap-2 rounded-xl border px-4 py-3 text-xs transition " + (active ? "border-cyan-300/25 bg-cyan-300/10 text-cyan-200" : "border-slate-800 bg-[#0B111A] text-slate-400 hover:border-slate-700 hover:text-white")}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+                {item.count !== undefined && <span className="rounded-full bg-black/30 px-2 py-0.5 text-[10px]">{item.count}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        {tab === "overview" && (
+          <section className="mt-5 grid gap-4 xl:grid-cols-[1fr_360px]">
+            <div className="space-y-4">
+              <Panel title="Research question" icon={Target}>
+                <p className="text-sm leading-7 text-slate-200">{project.researchQuestion}</p>
+              </Panel>
+              <Panel title="Working hypothesis" icon={LightBulbIcon}>
+                <p className="text-sm leading-7 text-slate-300">
+                  {project.hypothesis || "No hypothesis recorded yet. A hypothesis should remain a testable proposition, not an asserted result."}
+                </p>
+              </Panel>
+              <Panel title="Research record integrity" icon={ShieldCheck}>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <IntegrityStat label="Citations" value={project.citations.length} detail="Verification tracked separately" />
+                  <IntegrityStat label="Datasets" value={project.datasets.length} detail="Source and units recorded" />
+                  <IntegrityStat label="Evidence" value={project.evidence.length} detail="Origin and review status retained" />
+                </div>
+                <p className="mt-4 text-xs leading-6 text-slate-500">
+                  Predicted and AI-generated content remains separately classified. Adding a record does not make it a verified finding.
+                </p>
+              </Panel>
+            </div>
+
+            <aside className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-300">Current stage</div>
+              <h2 className="mt-2 text-xl font-semibold">{currentStage.title}</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-400">{currentStage.description}</p>
+              <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
+                <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Stage exit criteria</div>
+                <p className="mt-2 text-sm leading-6 text-slate-200">{currentStage.exitCriteria}</p>
+              </div>
+              <button
+                type="button"
+                disabled={isArchived || currentStageIndex >= RESEARCH_STAGES.length - 1}
+                onClick={advanceStage}
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Advance to next stage
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <p className="mt-3 text-[10px] leading-5 text-slate-600">
+                Advancing is a manual researcher action. LabMind does not certify that exit criteria have been satisfied.
+              </p>
+              <div className="mt-5 flex items-center gap-2 border-t border-slate-800 pt-4 text-[10px] text-slate-600">
+                <Clock3 className="h-3.5 w-3.5" />
+                Last updated {new Date(project.updatedAt).toLocaleString()}
+              </div>
+              {isPaused && <p className="mt-2 text-xs text-amber-300">This project is currently on hold.</p>}
+            </aside>
+          </section>
+        )}
+
+        {tab === "literature" && (
+          <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Literature register" subtitle="Capture references and verify them against the original publication or trusted publisher record." />
+              {project.citations.length === 0 ? (
+                <EmptyState icon={BookOpen} title="No literature added" text="Add a paper, book, standard, or other source to start the literature register." />
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {project.citations.map((citation) => (
+                    <article key={citation.id} className="rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold text-white">{citation.title}</h3>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {[citation.authors, citation.year].filter(Boolean).join(" · ") || "Author and year not entered"}
+                          </p>
+                          {citation.doi && <p className="mt-2 break-all text-xs text-cyan-300">DOI: {citation.doi}</p>}
+                          {citation.url && <a href={citation.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-cyan-300 hover:text-cyan-100"><Link2 className="h-3 w-3" />Open source</a>}
+                        </div>
+                        <span className={"rounded-full border px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider " + (citation.verification === "researcher-verified" ? "border-emerald-400/20 text-emerald-300" : "border-amber-400/20 text-amber-300")}>
+                          {citation.verification}
+                        </span>
+                      </div>
+                      {citation.verification !== "researcher-verified" && (
+                        <button type="button" onClick={() => verifyCitation(citation.id)} className="mt-4 rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-400/5">
+                          Mark as verified after source check
+                        </button>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Add a reference" subtitle="References are unverified until a researcher checks the source." />
+              <form onSubmit={addCitation} className="mt-4 space-y-3">
+                <Field label="Publication title">
+                  <input required value={citationDraft.title} onChange={(event) => setCitationDraft({ ...citationDraft, title: event.target.value })} className="field-control" placeholder="Exact title as published" />
+                </Field>
+                <Field label="Authors">
+                  <input value={citationDraft.authors} onChange={(event) => setCitationDraft({ ...citationDraft, authors: event.target.value })} className="field-control" placeholder="Author list" />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Year">
+                    <input type="number" min="1400" max="2200" value={citationDraft.year} onChange={(event) => setCitationDraft({ ...citationDraft, year: event.target.value })} className="field-control" placeholder="2026" />
+                  </Field>
+                  <Field label="DOI">
+                    <input value={citationDraft.doi} onChange={(event) => setCitationDraft({ ...citationDraft, doi: event.target.value })} className="field-control" placeholder="10.xxxx/..." />
+                  </Field>
+                </div>
+                <Field label="Publisher / source URL">
+                  <input type="url" value={citationDraft.url} onChange={(event) => setCitationDraft({ ...citationDraft, url: event.target.value })} className="field-control" placeholder="https://..." />
+                </Field>
+                <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Add unverified reference</button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {tab === "datasets" && (
+          <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Dataset register" subtitle="Track where data came from, when it was collected, and which units or license apply." />
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200/80">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                This captures dataset metadata only. Uploading files to private institutional storage is not connected yet.
+              </div>
+              {project.datasets.length === 0 ? (
+                <EmptyState icon={Database} title="No datasets registered" text="Add the provenance details for a dataset used by this research project." />
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {project.datasets.map((dataset) => (
+                    <article key={dataset.id} className="rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+                      <h3 className="text-sm font-semibold text-white">{dataset.name}</h3>
+                      <p className="mt-2 text-xs leading-5 text-slate-400">{dataset.source}</p>
+                      <div className="mt-3 grid gap-2 text-[10px] text-slate-500 sm:grid-cols-2">
+                        <span>Collected: {dataset.collectedAt || "Not recorded"}</span>
+                        <span>Imported: {new Date(dataset.importedAt).toLocaleString()}</span>
+                        <span>License: {dataset.license || "Not recorded"}</span>
+                        <span>Checksum: {dataset.checksum || "Not captured"}</span>
+                      </div>
+                      {dataset.units && Object.keys(dataset.units).length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {Object.entries(dataset.units).map(([key, value]) => <span key={key} className="rounded-full border border-slate-700 px-2 py-1 text-[9px] text-slate-400">{key}: {value}</span>)}
+                        </div>
+                      )}
+                      {dataset.notes && <p className="mt-3 text-xs leading-5 text-slate-500">{dataset.notes}</p>}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Register dataset" subtitle="Add the source record before using the data in analysis." />
+              <form onSubmit={addDataset} className="mt-4 space-y-3">
+                <Field label="Dataset name">
+                  <input required value={datasetDraft.name} onChange={(event) => setDatasetDraft({ ...datasetDraft, name: event.target.value })} className="field-control" placeholder="Dataset / measurement set name" />
+                </Field>
+                <Field label="Source and collection method">
+                  <textarea required rows={3} value={datasetDraft.source} onChange={(event) => setDatasetDraft({ ...datasetDraft, source: event.target.value })} className="field-control resize-y" placeholder="Who or what produced it? How was it obtained?" />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Collected on">
+                    <input type="date" value={datasetDraft.collectedAt} onChange={(event) => setDatasetDraft({ ...datasetDraft, collectedAt: event.target.value })} className="field-control" />
+                  </Field>
+                  <Field label="License">
+                    <input value={datasetDraft.license} onChange={(event) => setDatasetDraft({ ...datasetDraft, license: event.target.value })} className="field-control" placeholder="e.g. CC BY 4.0" />
+                  </Field>
+                </div>
+                <Field label="Units (key: unit; separated by semicolons)">
+                  <input value={datasetDraft.units} onChange={(event) => setDatasetDraft({ ...datasetDraft, units: event.target.value })} className="field-control" placeholder="temperature: °C; voltage: V" />
+                </Field>
+                <Field label="Provenance notes">
+                  <textarea rows={2} value={datasetDraft.notes} onChange={(event) => setDatasetDraft({ ...datasetDraft, notes: event.target.value })} className="field-control resize-y" placeholder="Sampling details, limitations, preprocessing..." />
+                </Field>
+                <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Save dataset metadata</button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {tab === "evidence" && (
+          <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Evidence register" subtitle="Keep measured observations separate from simulations, calculations, predictions, and AI output." />
+              {project.evidence.length === 0 ? (
+                <EmptyState icon={FileText} title="No evidence recorded" text="Add an evidence item with its origin and source description." />
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {project.evidence.map((record) => (
+                    <article key={record.id} className="rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-semibold text-white">{record.label}</h3>
+                          <p className="mt-1 text-xs leading-5 text-slate-400">{record.sourceDescription}</p>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider text-violet-200">{getEvidenceTrustLabel(record.kind)}</span>
+                          <span className={"text-[9px] font-mono uppercase tracking-wider " + (record.validated ? "text-emerald-300" : "text-amber-300")}>{record.validated ? "Researcher reviewed" : "Not reviewed"}</span>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-3 text-[10px] text-slate-600">
+                        <span>Recorded {new Date(record.createdAt).toLocaleString()}</span>
+                        {record.methodVersion && <span>Method: {record.methodVersion}</span>}
+                      </div>
+                      {record.validationNotes && <p className="mt-3 text-xs leading-5 text-emerald-200/70">Review note: {record.validationNotes}</p>}
+                      {!record.validated && (
+                        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                          <input value={reviewNotes[record.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [record.id]: event.target.value }))} className="field-control" placeholder="Describe the review performed" />
+                          <button type="button" disabled={!(reviewNotes[record.id] ?? "").trim()} onClick={() => recordEvidenceReview(record.id)} className="shrink-0 rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 disabled:opacity-40">Record review</button>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Add evidence item" subtitle="The origin category is retained permanently in this record." />
+              <form onSubmit={addEvidence} className="mt-4 space-y-3">
+                <Field label="Evidence label">
+                  <input required value={evidenceDraft.label} onChange={(event) => setEvidenceDraft({ ...evidenceDraft, label: event.target.value })} className="field-control" placeholder="Name this observation or output" />
+                </Field>
+                <Field label="Evidence origin">
+                  <select value={evidenceDraft.kind} onChange={(event) => setEvidenceDraft({ ...evidenceDraft, kind: event.target.value as ResearchEvidenceKind })} className="field-control">
+                    {EVIDENCE_KINDS.map((kind) => <option key={kind} value={kind}>{getEvidenceTrustLabel(kind)}</option>)}
+                  </select>
+                </Field>
+                <Field label="Source / method / context">
+                  <textarea required rows={4} value={evidenceDraft.sourceDescription} onChange={(event) => setEvidenceDraft({ ...evidenceDraft, sourceDescription: event.target.value })} className="field-control resize-y" placeholder="Where did this come from? Include instrument, dataset, model, assumptions, or AI tool." />
+                </Field>
+                <Field label="Method / model version (optional)">
+                  <input value={evidenceDraft.methodVersion} onChange={(event) => setEvidenceDraft({ ...evidenceDraft, methodVersion: event.target.value })} className="field-control" placeholder="e.g. solver v1.2, protocol rev. 3" />
+                </Field>
+                <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Add unreviewed evidence</button>
+              </form>
+              <div className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100/80">
+                AI-generated and predicted items remain labelled as such. Recording or reviewing them does not convert them into measured observations.
+              </div>
+            </div>
+          </section>
+        )}
+
+        {storageWarning && <p className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">{storageWarning}</p>}
+        <div className="mt-6 flex items-center justify-between border-t border-slate-800 pt-4 text-[10px] text-slate-600">
+          <span>Local research prototype · this browser only</span>
+          <span>Project ID: {project.id.slice(0, 8)}</span>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-[9px] font-mono uppercase tracking-[0.18em] text-slate-500">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Panel({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  icon: typeof Target;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+      <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-300">
+        <Icon className="h-4 w-4" />
+        {title}
+      </div>
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+function IntegrityStat({ label, value, detail }: { label: string; value: number; detail: string }) {
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-950/35 p-3">
+      <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">{label}</div>
+      <div className="mt-1 text-xl font-semibold text-white">{value}</div>
+      <div className="mt-1 text-[10px] leading-4 text-slate-600">{detail}</div>
+    </div>
+  );
+}
+
+function SectionHeading({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <div>
+      <h2 className="text-lg font-semibold text-white">{title}</h2>
+      <p className="mt-1 text-xs leading-5 text-slate-500">{subtitle}</p>
+    </div>
+  );
+}
+
+function EmptyState({
+  icon: Icon,
+  title,
+  text,
+}: {
+  icon: typeof BookOpen;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="mt-5 rounded-2xl border border-dashed border-slate-700 p-8 text-center">
+      <Icon className="mx-auto h-7 w-7 text-slate-600" />
+      <h3 className="mt-3 text-sm font-semibold text-slate-300">{title}</h3>
+      <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-500">{text}</p>
+    </div>
+  );
+}
+
+function LightBulbIcon() {
+  return <Target className="h-4 w-4" />;
+}
