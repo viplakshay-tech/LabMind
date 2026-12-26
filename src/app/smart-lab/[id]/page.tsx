@@ -128,7 +128,7 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
 
           <div className="mt-5 grid gap-2 sm:grid-cols-3">
             <StatusChip
-              label="3D Twin"
+              label="3D Preview"
               value={twin3DAvailable ? "AVAILABLE" : "UNAVAILABLE"}
               tone="cyan"
             />
