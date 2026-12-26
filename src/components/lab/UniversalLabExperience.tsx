@@ -18,20 +18,23 @@ export default function UniversalLabExperience({
   const storageKey = `labmind.twin-runs.v1:${experiment.id}`;
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored) {
-        const parsed: unknown = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          const valid = parsed.filter(isExperimentRunSnapshot);
-          setHistory(valid.slice(-24));
+    const timer = window.setTimeout(() => {
+      try {
+        const stored = window.localStorage.getItem(storageKey);
+        if (stored) {
+          const parsed: unknown = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            setHistory(parsed.filter(isExperimentRunSnapshot).slice(-24));
+          }
         }
+      } catch {
+        setHistoryWarning("Saved run history could not be loaded from browser storage.");
+      } finally {
+        setHistoryHydrated(true);
       }
-    } catch {
-      setHistoryWarning("Saved run history could not be loaded from browser storage.");
-    } finally {
-      setHistoryHydrated(true);
-    }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [storageKey]);
 
   useEffect(() => {
@@ -39,7 +42,9 @@ export default function UniversalLabExperience({
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(history));
     } catch {
-      setHistoryWarning("Run history is available in this page, but browser storage could not save it.");
+      window.setTimeout(() => {
+        setHistoryWarning("Run history is available in this page, but browser storage could not save it.");
+      }, 0);
     }
   }, [history, historyHydrated, storageKey]);
 
@@ -87,7 +92,7 @@ export default function UniversalLabExperience({
         </p>
       )}
       <UniversalDigitalTwin
-        key={experiment.id + "-twin"}
+        key={experiment.id + "-twin-" + history.length}
         experiment={experiment}
         simulationHistory={history}
       />
