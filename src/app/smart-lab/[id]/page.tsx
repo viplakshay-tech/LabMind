@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { CircuitWorkspaceProvider } from "@/context/CircuitWorkspaceContext";
 import SmartLab3D from "@/components/smart-lab/SmartLab3D";
 import UniversalDigitalTwin from "@/components/smart-lab/UniversalDigitalTwin";
-import UniversalLabWorkspace from "@/components/lab/UniversalLabWorkspace";
+import UniversalLabExperience from "@/components/lab/UniversalLabExperience";
 import { catalogExperiments } from "@/data/labCatalog";
 import { experiments } from "@/data/experimentsData";
 import { getTwinCoverage } from "@/lib/digitalTwinCoverage";
@@ -172,33 +172,18 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
             </CircuitWorkspaceProvider>
           </section>
         ) : (
-          <section className="rounded-2xl border border-violet-500/10 bg-[#0B1018]/70 p-4 sm:p-6">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <div>
-                <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-violet-300">
-                  Universal Experiment Engine
-                </div>
-                <p className="mt-1 text-sm text-slate-400">
-                  Deterministic engine workspace for the multidisciplinary
-                  catalogue.
-                </p>
-              </div>
-              <div className="rounded-full border border-violet-500/20 bg-violet-500/5 px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] text-violet-300">
-                {resolvedExperiment.engineType}
-              </div>
-            </div>
-
-            <UniversalLabWorkspace
-              key={resolvedExperiment.id}
-              experiment={resolvedExperiment}
-            />
-          </section>
+          <UniversalLabExperience
+            key={resolvedExperiment.id}
+            experiment={resolvedExperiment}
+          />
         )}
 
-        <UniversalDigitalTwin
-          key={resolvedExperiment.id}
-          experiment={resolvedExperiment}
-        />
+        {isCoreCircuit && (
+          <UniversalDigitalTwin
+            key={resolvedExperiment.id}
+            experiment={resolvedExperiment}
+          />
+        )}
       </div>
     </main>
   );
