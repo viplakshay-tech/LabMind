@@ -44,8 +44,9 @@ The current migration set is:
 5. 20261226000500_estimated_evidence_kind.sql
 6. 20261226000600_evidence_review_state.sql
 7. 20261226000700_evidence_dataset_project_integrity.sql
+8. 20261226000800_research_child_provenance.sql
 
-These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, datasets and evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, and same-project dataset references.
+These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, datasets and evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, and same-project dataset references, and immutable authorship/tenant provenance on research child records.
 
 The migration history must be inspected before pushing. If the development database already contains manual schema changes, stop and reconcile them first; do not blindly push or repair migration history.
 
@@ -53,7 +54,7 @@ The migration history must be inspected before pushing. If the development datab
 
     npx supabase db push --dry-run --remote
 
-Review the target identity and exact migration list. Confirm that it is the development project and that the seven migrations are the intended pending changes.
+Review the target identity and exact migration list. Confirm that it is the development project and that the eight migrations are the intended pending changes.
 
 Only after the dry-run and SQL review pass, apply to the development project:
 
@@ -78,6 +79,6 @@ Do not use --yes for the first run. Current Supabase CLI v3 uses explicit remote
 
 The Research Workspace, experiment run history, and circuit history still use browser local storage. These migrations do not automatically move those drafts into Supabase or enable cross-device collaboration.
 
-The app's existing Supabase client is not yet used by the Research Workspace for authenticated reads/writes. The institutional persistence adapter, sign-in flow, institution onboarding, private Storage bucket, dataset upload, and server-side authorization checks remain to be implemented and tested.
+The Research Workspace now has Supabase Auth sign-in/sign-up, active institution selection, institution creation, and explicit one-time backup/restore of local research records through the authenticated client and RLS. It does not yet provide automatic/background synchronization, conflict resolution, private Storage, or dataset binary upload. These client flows have not been exercised against an actual LabMind development project; configure and verify that project before use.
 
 Do not connect production or migrate live data until the development project has passed tenant-isolation tests and the application persistence adapter is ready.
