@@ -20,6 +20,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Target,
 } from "lucide-react";
 
@@ -56,6 +57,14 @@ type LiteratureDiscoveryResult = {
   type?: string;
   sourceUrl?: string;
   abstract?: string;
+};
+
+type GapSuggestion = {
+  id: string;
+  title: string;
+  description: string;
+  evidenceRationale: string;
+  sourceCitationIds: string[];
 };
 
 type TabId = "overview" | "literature" | "gaps" | "methodology" | "experiments" | "datasets" | "evidence";
@@ -114,6 +123,10 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     sourceCitationIds: [] as string[],
   });
   const [gapReviewNotes, setGapReviewNotes] = useState<Record<string, string>>({});
+  const [gapSuggestions, setGapSuggestions] = useState<GapSuggestion[]>([]);
+  const [gapSuggestionsLoading, setGapSuggestionsLoading] = useState(false);
+  const [gapSuggestionError, setGapSuggestionError] = useState("");
+  const [gapSuggestionNote, setGapSuggestionNote] = useState("");
   const [experimentImportMessage, setExperimentImportMessage] = useState("");
   const [methodDraft, setMethodDraft] = useState({
     title: "",
@@ -399,6 +412,129 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       ),
     }));
     setReviewNotes((current) => ({ ...current, [evidenceId]: "" }));
+  }
+
+  async function generateGapSuggestions() {
+    const eligibleCitations = project?.citations.filter(
+      (citation) =>
+        citation.verification === "researcher-verified" &&
+        citation.screeningStatus === "include",
+    ) ?? [];
+
+    if (eligibleCitations.length < 2) {
+      setGapSuggestionError(
+        "Include and researcher-verify at least two literature references before asking AI to compare them.",
+      );
+      return;
+    }
+
+    setGapSuggestionsLoading(true);
+    setGapSuggestionError("");
+    setGapSuggestionNote("");
+    setGapSuggestions([]);
+
+    try {
+      const response = await fetch("/api/research/gap-suggestions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project: {
+            title: project?.title,
+            domain: project?.domain,
+            summary: project?.summary,
+            researchQuestion: project?.researchQuestion,
+            hypothesis: project?.hypothesis,
+          },
+          citations: eligibleCitations.map((citation) => ({
+            id: citation.id,
+            title: citation.title,
+            authors: citation.authors,
+            year: citation.year,
+            abstract: citation.abstract,
+            methodsSummary: citation.methodsSummary,
+            keyFindings: citation.keyFindings,
+            limitations: citation.limitations,
+            relevanceNotes: citation.relevanceNotes,
+            verification: citation.verification,
+            screeningStatus: citation.screeningStatus,
+          })),
+        }),
+      });
+
+      const result = (await response.json()) as {
+        error?: string;
+        note?: string;
+        suggestions?: Array<{
+          title: string;
+          description: string;
+          evidenceRationale: string;
+          sourceCitationIds: string[];
+        }>;
+      };
+
+      if (!response.ok) {
+        throw new Error(result.error || "AI research-gap analysis failed.");
+      }
+
+      const allowedIds = new Set(eligibleCitations.map((citation) => citation.id));
+      const safeSuggestions = (result.suggestions ?? [])
+        .filter(
+          (suggestion) =>
+            typeof suggestion.title === "string" &&
+            typeof suggestion.description === "string" &&
+            typeof suggestion.evidenceRationale === "string" &&
+            Array.isArray(suggestion.sourceCitationIds),
+        )
+        .map((suggestion) => ({
+          ...suggestion,
+          id: window.crypto.randomUUID(),
+          sourceCitationIds: [...new Set(
+            suggestion.sourceCitationIds.filter((id) => allowedIds.has(id)),
+          )],
+        }))
+        .filter((suggestion) => suggestion.sourceCitationIds.length >= 2);
+
+      setGapSuggestions(safeSuggestions);
+      setGapSuggestionNote(
+        safeSuggestions.length > 0
+          ? result.note || "AI outputs are provisional candidates and require researcher review."
+          : "No supported candidate was returned from the supplied literature. This is not proof that no research gap exists.",
+      );
+    } catch (suggestionError) {
+      setGapSuggestionError(
+        suggestionError instanceof Error
+          ? suggestionError.message
+          : "AI research-gap analysis is unavailable.",
+      );
+    } finally {
+      setGapSuggestionsLoading(false);
+    }
+  }
+
+  function addAiGapCandidate(suggestion: GapSuggestion) {
+    updateCurrent((current) => ({
+      ...current,
+      gapCandidates: [
+        ...current.gapCandidates,
+        {
+          id: window.crypto.randomUUID(),
+          title: suggestion.title,
+          description: suggestion.description,
+          evidenceRationale: suggestion.evidenceRationale,
+          sourceCitationIds: suggestion.sourceCitationIds,
+          origin: "ai-suggested",
+          status: "candidate",
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    }));
+
+    setGapSuggestions((current) =>
+      current.filter((item) => item.id !== suggestion.id),
+    );
+    setGapSuggestionNote(
+      "Saved as an AI-suggested candidate. It remains provisional and unreviewed.",
+    );
   }
 
   function addGapCandidate(event: FormEvent<HTMLFormElement>) {
@@ -1222,6 +1358,83 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
           <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
             <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
               <SectionHeading title="Research-gap candidates" subtitle="Candidate statements are hypotheses about the literature, not verified discoveries. Retain the sources and rationale used to formulate each one." />
+              <div className="mt-4 rounded-2xl border border-violet-400/15 bg-violet-400/[0.03] p-4">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-violet-200">
+                      <Sparkles className="h-4 w-4" />
+                      AI-assisted gap exploration
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Compares only references that are both researcher-verified and included in this project's literature review.
+                      Eligible sources: {project.citations.filter((citation) => citation.verification === "researcher-verified" && citation.screeningStatus === "include").length}.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={generateGapSuggestions}
+                    disabled={gapSuggestionsLoading || project.citations.filter((citation) => citation.verification === "researcher-verified" && citation.screeningStatus === "include").length < 2}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-300/20 bg-violet-300/10 px-4 py-2.5 text-xs text-violet-100 transition hover:bg-violet-300/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {gapSuggestionsLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    {gapSuggestionsLoading ? "Analyzing supplied sources" : "Suggest candidates"}
+                  </button>
+                </div>
+                <p className="mt-3 text-[10px] leading-5 text-slate-600">
+                  AI suggestions are provisional hypotheses, not verified discoveries. The model cannot add publications or invent source IDs; you must choose which candidates to save and review.
+                </p>
+                {gapSuggestionError && (
+                  <p role="alert" className="mt-3 rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">
+                    {gapSuggestionError}
+                  </p>
+                )}
+                {gapSuggestionNote && (
+                  <p role="status" className="mt-3 rounded-xl border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs text-cyan-100/80">
+                    {gapSuggestionNote}
+                  </p>
+                )}
+                {gapSuggestions.length > 0 && (
+                  <div className="mt-4 space-y-3">
+                    {gapSuggestions.map((suggestion) => {
+                      const sourceTitles = project.citations.filter((citation) =>
+                        suggestion.sourceCitationIds.includes(citation.id),
+                      );
+                      return (
+                        <article key={suggestion.id} className="rounded-xl border border-violet-400/15 bg-[#080E17] p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-[9px] font-mono uppercase tracking-wider text-violet-300">AI-suggested · provisional</div>
+                              <h3 className="mt-2 text-sm font-semibold text-white">{suggestion.title}</h3>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => addAiGapCandidate(suggestion)}
+                              className="rounded-lg bg-violet-300 px-3 py-2 text-[10px] font-semibold text-slate-950 transition hover:bg-violet-200"
+                            >
+                              Save as candidate
+                            </button>
+                          </div>
+                          <p className="mt-2 text-xs leading-6 text-slate-300">{suggestion.description}</p>
+                          <div className="mt-3 rounded-lg border border-slate-800 bg-black/20 p-3">
+                            <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Evidence rationale</div>
+                            <p className="mt-1 text-xs leading-5 text-slate-400">{suggestion.evidenceRationale}</p>
+                          </div>
+                          <div className="mt-3 text-[9px] font-mono uppercase tracking-wider text-slate-500">Supplied sources used · {sourceTitles.length}</div>
+                          <ul className="mt-2 space-y-1">
+                            {sourceTitles.map((citation) => (
+                              <li key={citation.id} className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                                <BookOpen className="h-3 w-3 text-cyan-300" />
+                                {citation.title}
+                                <span className="text-emerald-300">verified · included</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
               {project.gapCandidates.length === 0 ? (
                 <EmptyState icon={Target} title="No gap candidates yet" text="Review the literature first, then record a specific and testable candidate gap with supporting rationale." />
               ) : (
@@ -1237,9 +1450,14 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                             <h3 className="text-sm font-semibold text-white">{candidate.title}</h3>
                             <p className="mt-2 text-sm leading-6 text-slate-300">{candidate.description}</p>
                           </div>
-                          <span className={"rounded-full border px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider " + (candidate.status === "reviewed" ? "border-emerald-400/20 text-emerald-300" : candidate.status === "rejected" ? "border-rose-400/20 text-rose-300" : "border-amber-400/20 text-amber-300")}>
-                            {candidate.status}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full border border-violet-400/15 px-2 py-1 text-[8px] font-mono uppercase tracking-wider text-violet-200">
+                              {candidate.origin === "ai-suggested" ? "AI-suggested" : "Researcher-authored"}
+                            </span>
+                            <span className={"rounded-full border px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider " + (candidate.status === "reviewed" ? "border-emerald-400/20 text-emerald-300" : candidate.status === "rejected" ? "border-rose-400/20 text-rose-300" : "border-amber-400/20 text-amber-300")}>
+                              {candidate.status}
+                            </span>
+                          </div>
                         </div>
                         {candidate.evidenceRationale && (
                           <div className="mt-3 rounded-xl border border-slate-800 bg-black/20 p-3">
