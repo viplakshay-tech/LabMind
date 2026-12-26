@@ -113,7 +113,8 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     evidenceRationale: "",
     sourceCitationIds: [] as string[],
   });
-  const [gapReviewNotes, setGapReviewNotes] = useState<Record<string, string>>({});\n  const [experimentImportMessage, setExperimentImportMessage] = useState("");
+  const [gapReviewNotes, setGapReviewNotes] = useState<Record<string, string>>({});
+  const [experimentImportMessage, setExperimentImportMessage] = useState("");
   const [methodDraft, setMethodDraft] = useState({
     title: "",
     approach: "",
