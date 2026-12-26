@@ -1,0 +1,529 @@
+import type { ResearchProject } from "@/lib/research/researchTypes";
+import type {
+  ResearchCitation,
+  ResearchDatasetProvenance,
+  ResearchEvidenceRecord,
+  ResearchGapCandidate,
+  ResearchMethodologyRecord,
+  ResearchExperimentLink,
+  ResearchMode,
+  ResearchStageId,
+  ResearchProjectStatus,
+  ResearchEvidenceKind,
+  LiteratureScreeningStatus,
+} from "@/lib/research/researchTypes";
+
+import { supabase } from "@/lib/supabase";
+
+type DatabaseRow = Record<string, unknown>;
+
+export interface ResearchBackupResult {
+  saved: number;
+  failures: Array<{ projectId: string; title: string; reason: string }>;
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function requireUuid(value: string, label: string) {
+  if (!isUuid(value)) {
+    throw new Error(label + " is not a valid UUID. Recreate this record in the current Research Workspace before backing it up.");
+  }
+}
+
+function textValue(row: DatabaseRow, key: string): string {
+  const value = row[key];
+  return typeof value === "string" ? value : "";
+}
+
+function optionalText(row: DatabaseRow, key: string): string | undefined {
+  const value = row[key];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function booleanValue(row: DatabaseRow, key: string): boolean {
+  return row[key] === true;
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function objectValue(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  return value as Record<string, unknown>;
+}
+
+function assertNoError(error: { message: string } | null, action: string) {
+  if (error) throw new Error(action + ": " + error.message);
+}
+
+async function requireCurrentUser() {
+  const { data, error } = await supabase.auth.getUser();
+  assertNoError(error, "Unable to verify the signed-in account");
+  if (!data.user) {
+    throw new Error("Sign in to the verified development Supabase project before backing up research records.");
+  }
+  return data.user;
+}
+
+export async function saveResearchProjectToInstitution(
+  project: ResearchProject,
+  institutionId: string,
+): Promise<void> {
+  const user = await requireCurrentUser();
+  requireUuid(institutionId, "Institution ID");
+  requireUuid(project.id, "Research project ID");
+
+  const membership = await supabase
+    .from("institution_memberships")
+    .select("id")
+    .eq("institution_id", institutionId)
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .maybeSingle();
+
+  assertNoError(membership.error, "Unable to verify active institution membership");
+  if (!membership.data) {
+    throw new Error("Your account does not have an active membership in the selected institution.");
+  }
+
+  const projectWrite = await supabase.from("research_projects").upsert(
+    {
+      id: project.id,
+      institution_id: institutionId,
+      title: project.title,
+      domain: project.domain,
+      summary: project.summary,
+      research_question: project.researchQuestion,
+      hypothesis: project.hypothesis,
+      mode: project.mode,
+      stage: project.stage,
+      status: project.status,
+      tags: project.tags,
+      created_by: user.id,
+      created_at: project.createdAt,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  assertNoError(projectWrite.error, "Unable to save research project");
+
+  const citationRows = project.citations.map((citation) => {
+    requireUuid(citation.id, "Citation ID");
+    return {
+      id: citation.id,
+      project_id: project.id,
+      title: citation.title,
+      authors: citation.authors ?? null,
+      publication_year: citation.year ?? null,
+      doi: citation.doi ?? null,
+      source_url: citation.url ?? null,
+      verification_status: citation.verification,
+      abstract: citation.abstract ?? "",
+      methods_summary: citation.methodsSummary ?? "",
+      key_findings: citation.keyFindings ?? "",
+      limitations: citation.limitations ?? "",
+      relevance_notes: citation.relevanceNotes ?? "",
+      screening_status: citation.screeningStatus ?? "not-screened",
+      screened_by: citation.screenedAt ? user.id : null,
+      screened_at: citation.screenedAt ?? null,
+      created_by: user.id,
+    };
+  });
+
+  if (citationRows.length > 0) {
+    const result = await supabase
+      .from("research_citations")
+      .upsert(citationRows, { onConflict: "id" });
+    assertNoError(result.error, "Unable to back up literature references");
+  }
+
+  const datasetRows = project.datasets.map((dataset) => {
+    requireUuid(dataset.id, "Dataset ID");
+    return {
+      id: dataset.id,
+      project_id: project.id,
+      name: dataset.name,
+      source_description: dataset.source,
+      storage_bucket: null,
+      storage_path: null,
+      media_type: null,
+      size_bytes: null,
+      checksum_sha256: dataset.checksum ?? null,
+      license: dataset.license ?? null,
+      collected_at: dataset.collectedAt ?? null,
+      imported_at: dataset.importedAt,
+      units: dataset.units ?? {},
+      provenance_notes: dataset.notes ?? "",
+      created_by: user.id,
+    };
+  });
+
+  if (datasetRows.length > 0) {
+    const result = await supabase
+      .from("research_datasets")
+      .upsert(datasetRows, { onConflict: "id" });
+    assertNoError(result.error, "Unable to back up dataset provenance");
+  }
+
+  const datasetIds = new Set(project.datasets.map((dataset) => dataset.id));
+  const evidenceRows = project.evidence.map((evidence) => {
+    requireUuid(evidence.id, "Evidence ID");
+    if (evidence.datasetId && !datasetIds.has(evidence.datasetId)) {
+      throw new Error("Evidence item " + evidence.label + " references a dataset that is not part of this project.");
+    }
+    if (evidence.datasetId) requireUuid(evidence.datasetId, "Evidence dataset ID");
+
+    return {
+      id: evidence.id,
+      project_id: project.id,
+      label: evidence.label,
+      evidence_kind: evidence.kind,
+      source_description: evidence.sourceDescription,
+      payload: evidence.payload ?? {},
+      method_version: evidence.methodVersion ?? null,
+      dataset_id: evidence.datasetId ?? null,
+      reviewed: evidence.reviewed,
+      review_notes: evidence.reviewNotes ?? "",
+      reviewed_by: evidence.reviewed ? user.id : null,
+      reviewed_at: evidence.reviewedAt ?? null,
+      validated: evidence.validated,
+      validation_notes: evidence.validationNotes ?? "",
+      created_by: user.id,
+      created_at: evidence.createdAt,
+    };
+  });
+
+  if (evidenceRows.length > 0) {
+    const result = await supabase
+      .from("research_evidence")
+      .upsert(evidenceRows, { onConflict: "id" });
+    assertNoError(result.error, "Unable to back up research evidence");
+  }
+
+  const gapRows = project.gapCandidates.map((gap) => {
+    requireUuid(gap.id, "Research-gap candidate ID");
+    gap.sourceCitationIds.forEach((id) => requireUuid(id, "Linked citation ID"));
+    return {
+      id: gap.id,
+      project_id: project.id,
+      title: gap.title,
+      description: gap.description,
+      evidence_rationale: gap.evidenceRationale,
+      origin: gap.origin,
+      status: gap.status,
+      review_notes: gap.reviewNotes ?? "",
+      reviewed_by: gap.reviewedAt ? user.id : null,
+      reviewed_at: gap.reviewedAt ?? null,
+      created_by: user.id,
+      created_at: gap.createdAt,
+    };
+  });
+
+  if (gapRows.length > 0) {
+    const result = await supabase
+      .from("research_gap_candidates")
+      .upsert(gapRows, { onConflict: "id" });
+    assertNoError(result.error, "Unable to back up research-gap candidates");
+  }
+
+  const desiredLinks = project.gapCandidates.flatMap((gap) =>
+    gap.sourceCitationIds
+      .filter((citationId) => project.citations.some((citation) => citation.id === citationId))
+      .map((citationId) => ({
+        project_id: project.id,
+        gap_candidate_id: gap.id,
+        citation_id: citationId,
+      })),
+  );
+
+  if (desiredLinks.length > 0) {
+    const existingLinks = await supabase
+      .from("research_gap_candidate_citations")
+      .select("gap_candidate_id, citation_id")
+      .eq("project_id", project.id);
+    assertNoError(existingLinks.error, "Unable to read existing research-gap source links");
+
+    const existingKeys = new Set(
+      (existingLinks.data ?? []).map(
+        (row) => row.gap_candidate_id + ":" + row.citation_id,
+      ),
+    );
+    const newLinks = desiredLinks.filter(
+      (link) => !existingKeys.has(link.gap_candidate_id + ":" + link.citation_id),
+    );
+
+    if (newLinks.length > 0) {
+      const result = await supabase
+        .from("research_gap_candidate_citations")
+        .insert(newLinks);
+      assertNoError(result.error, "Unable to back up research-gap source links");
+    }
+  }
+
+  const methodologyRows = project.methodologies.map((methodology) => {
+    requireUuid(methodology.id, "Methodology ID");
+    return {
+      id: methodology.id,
+      project_id: project.id,
+      title: methodology.title,
+      approach: methodology.approach,
+      variables: methodology.variables,
+      controls: methodology.controls,
+      procedure: methodology.procedure,
+      assumptions: methodology.assumptions,
+      limitations: methodology.limitations,
+      method_version: methodology.version,
+      status: methodology.status,
+      created_by: user.id,
+      updated_by: user.id,
+      created_at: methodology.createdAt,
+      updated_at: methodology.updatedAt,
+    };
+  });
+
+  if (methodologyRows.length > 0) {
+    const result = await supabase
+      .from("research_methodologies")
+      .upsert(methodologyRows, { onConflict: "id" });
+    assertNoError(result.error, "Unable to back up methodology records");
+  }
+
+  const experimentRows = project.linkedExperiments.map((experiment) => {
+    requireUuid(experiment.id, "Research experiment-link ID");
+    return {
+      id: experiment.id,
+      project_id: project.id,
+      experiment_id: experiment.experimentId,
+      title: experiment.title,
+      department: experiment.department,
+      subject: experiment.subject,
+      engine_type: experiment.engineType,
+      linked_by: user.id,
+      linked_at: experiment.linkedAt,
+    };
+  });
+
+  if (experimentRows.length > 0) {
+    const result = await supabase
+      .from("research_project_experiments")
+      .upsert(experimentRows, { onConflict: "id" });
+    assertNoError(result.error, "Unable to back up experiment links");
+  }
+}
+
+export async function backUpResearchProjectsToInstitution(
+  projects: ResearchProject[],
+  institutionId: string,
+): Promise<ResearchBackupResult> {
+  const result: ResearchBackupResult = {
+    saved: 0,
+    failures: [],
+  };
+
+  for (const project of projects) {
+    try {
+      await saveResearchProjectToInstitution(project, institutionId);
+      result.saved += 1;
+    } catch (error) {
+      result.failures.push({
+        projectId: project.id,
+        title: project.title,
+        reason: error instanceof Error ? error.message : "Unknown backup error.",
+      });
+    }
+  }
+
+  return result;
+}
+
+export async function loadResearchProjectsFromInstitution(
+  institutionId: string,
+): Promise<ResearchProject[]> {
+  const user = await requireCurrentUser();
+  requireUuid(institutionId, "Institution ID");
+
+  const membership = await supabase
+    .from("institution_memberships")
+    .select("id")
+    .eq("institution_id", institutionId)
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .maybeSingle();
+
+  assertNoError(membership.error, "Unable to verify active institution membership");
+  if (!membership.data) {
+    throw new Error("Your account does not have an active membership in the selected institution.");
+  }
+
+  const projectResult = await supabase
+    .from("research_projects")
+    .select("*")
+    .eq("institution_id", institutionId)
+    .order("updated_at", { ascending: false });
+  assertNoError(projectResult.error, "Unable to load institution research projects");
+
+  const projectRows = (projectResult.data ?? []) as DatabaseRow[];
+  if (projectRows.length === 0) return [];
+
+  const projectIds = projectRows.map((row) => textValue(row, "id"));
+  const [
+    citationsResult,
+    datasetsResult,
+    evidenceResult,
+    gapsResult,
+    gapLinksResult,
+    methodsResult,
+    experimentsResult,
+  ] = await Promise.all([
+    supabase.from("research_citations").select("*").in("project_id", projectIds),
+    supabase.from("research_datasets").select("*").in("project_id", projectIds),
+    supabase.from("research_evidence").select("*").in("project_id", projectIds),
+    supabase.from("research_gap_candidates").select("*").in("project_id", projectIds),
+    supabase.from("research_gap_candidate_citations").select("*").in("project_id", projectIds),
+    supabase.from("research_methodologies").select("*").in("project_id", projectIds),
+    supabase.from("research_project_experiments").select("*").in("project_id", projectIds),
+  ]);
+
+  assertNoError(citationsResult.error, "Unable to load research citations");
+  assertNoError(datasetsResult.error, "Unable to load dataset provenance");
+  assertNoError(evidenceResult.error, "Unable to load research evidence");
+  assertNoError(gapsResult.error, "Unable to load research-gap candidates");
+  assertNoError(gapLinksResult.error, "Unable to load research-gap source links");
+  assertNoError(methodsResult.error, "Unable to load methodology records");
+  assertNoError(experimentsResult.error, "Unable to load research experiment links");
+
+  const groupByProject = (rows: DatabaseRow[]) => {
+    const grouped = new Map<string, DatabaseRow[]>();
+    for (const row of rows) {
+      const projectId = textValue(row, "project_id");
+      const bucket = grouped.get(projectId) ?? [];
+      bucket.push(row);
+      grouped.set(projectId, bucket);
+    }
+    return grouped;
+  };
+
+  const citations = groupByProject((citationsResult.data ?? []) as DatabaseRow[]);
+  const datasets = groupByProject((datasetsResult.data ?? []) as DatabaseRow[]);
+  const evidence = groupByProject((evidenceResult.data ?? []) as DatabaseRow[]);
+  const gaps = groupByProject((gapsResult.data ?? []) as DatabaseRow[]);
+  const methods = groupByProject((methodsResult.data ?? []) as DatabaseRow[]);
+  const experiments = groupByProject((experimentsResult.data ?? []) as DatabaseRow[]);
+  const sourceLinks = (gapLinksResult.data ?? []) as DatabaseRow[];
+
+  return projectRows.map((row) => {
+    const projectId = textValue(row, "id");
+    const projectCitations = (citations.get(projectId) ?? []).map((citation): ResearchCitation => ({
+      id: textValue(citation, "id"),
+      title: textValue(citation, "title"),
+      authors: optionalText(citation, "authors"),
+      year: typeof citation.publication_year === "number" ? citation.publication_year : undefined,
+      doi: optionalText(citation, "doi"),
+      url: optionalText(citation, "source_url"),
+      abstract: optionalText(citation, "abstract"),
+      methodsSummary: optionalText(citation, "methods_summary"),
+      keyFindings: optionalText(citation, "key_findings"),
+      limitations: optionalText(citation, "limitations"),
+      relevanceNotes: optionalText(citation, "relevance_notes"),
+      screeningStatus: textValue(citation, "screening_status") as LiteratureScreeningStatus,
+      screenedAt: optionalText(citation, "screened_at"),
+      verification: textValue(citation, "verification_status") as ResearchCitation["verification"],
+    }));
+
+    const projectGaps = (gaps.get(projectId) ?? []).map((gap): ResearchGapCandidate => ({
+      id: textValue(gap, "id"),
+      title: textValue(gap, "title"),
+      description: textValue(gap, "description"),
+      evidenceRationale: textValue(gap, "evidence_rationale"),
+      sourceCitationIds: sourceLinks
+        .filter((link) => link.gap_candidate_id === gap.id)
+        .map((link) => textValue(link, "citation_id")),
+      origin: textValue(gap, "origin") as ResearchGapCandidate["origin"],
+      status: textValue(gap, "status") as ResearchGapCandidate["status"],
+      createdAt: textValue(gap, "created_at"),
+      reviewNotes: optionalText(gap, "review_notes"),
+      reviewedAt: optionalText(gap, "reviewed_at"),
+    }));
+
+    const projectDatasets = (datasets.get(projectId) ?? []).map((dataset): ResearchDatasetProvenance => ({
+      id: textValue(dataset, "id"),
+      name: textValue(dataset, "name"),
+      source: textValue(dataset, "source_description"),
+      collectedAt: optionalText(dataset, "collected_at"),
+      importedAt: textValue(dataset, "imported_at"),
+      checksum: optionalText(dataset, "checksum_sha256"),
+      license: optionalText(dataset, "license"),
+      units: objectValue(dataset.units) as Record<string, string> | undefined,
+      notes: optionalText(dataset, "provenance_notes"),
+    }));
+
+    const projectEvidence = (evidence.get(projectId) ?? []).map((record): ResearchEvidenceRecord => ({
+      id: textValue(record, "id"),
+      label: textValue(record, "label"),
+      kind: textValue(record, "evidence_kind") as ResearchEvidenceKind,
+      sourceDescription: textValue(record, "source_description"),
+      createdAt: textValue(record, "created_at"),
+      reviewed: booleanValue(record, "reviewed"),
+      reviewNotes: optionalText(record, "review_notes"),
+      reviewedAt: optionalText(record, "reviewed_at"),
+      validated: booleanValue(record, "validated"),
+      validationNotes: optionalText(record, "validation_notes"),
+      methodVersion: optionalText(record, "method_version"),
+      datasetId: optionalText(record, "dataset_id"),
+      payload: objectValue(record.payload),
+    }));
+
+    const projectMethods = (methods.get(projectId) ?? []).map((method): ResearchMethodologyRecord => ({
+      id: textValue(method, "id"),
+      title: textValue(method, "title"),
+      approach: textValue(method, "approach"),
+      variables: textValue(method, "variables"),
+      controls: textValue(method, "controls"),
+      procedure: textValue(method, "procedure"),
+      assumptions: textValue(method, "assumptions"),
+      limitations: textValue(method, "limitations"),
+      version: textValue(method, "method_version"),
+      status: textValue(method, "status") as ResearchMethodologyRecord["status"],
+      createdAt: textValue(method, "created_at"),
+      updatedAt: textValue(method, "updated_at"),
+    }));
+
+    const projectExperiments = (experiments.get(projectId) ?? []).map((experiment): ResearchExperimentLink => ({
+      id: textValue(experiment, "id"),
+      experimentId: textValue(experiment, "experiment_id"),
+      title: textValue(experiment, "title"),
+      department: textValue(experiment, "department"),
+      subject: textValue(experiment, "subject"),
+      engineType: textValue(experiment, "engine_type"),
+      linkedAt: textValue(experiment, "linked_at"),
+    }));
+
+    const projectRecord: ResearchProject = {
+      id: projectId,
+      title: textValue(row, "title"),
+      domain: textValue(row, "domain"),
+      summary: textValue(row, "summary"),
+      researchQuestion: textValue(row, "research_question"),
+      hypothesis: textValue(row, "hypothesis"),
+      mode: textValue(row, "mode") as ResearchMode,
+      stage: textValue(row, "stage") as ResearchStageId,
+      status: textValue(row, "status") as ResearchProjectStatus,
+      createdAt: textValue(row, "created_at"),
+      updatedAt: textValue(row, "updated_at"),
+      citations: projectCitations,
+      datasets: projectDatasets,
+      evidence: projectEvidence,
+      gapCandidates: projectGaps,
+      methodologies: projectMethods,
+      linkedExperiments: projectExperiments,
+      tags: stringArray(row.tags),
+    };
+
+    return projectRecord;
+  });
+}
