@@ -37,7 +37,7 @@ import {
 
 const STORAGE_KEY = "labmind.research-projects.v1";
 
-type TabId = "overview" | "literature" | "gaps" | "methodology" | "datasets" | "evidence";
+type TabId = "overview" | "literature" | "gaps" | "methodology" | "experiments" | "datasets" | "evidence";
 
 const EVIDENCE_KINDS: ResearchEvidenceKind[] = [
   "observed",
@@ -434,6 +434,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     { id: "literature", label: "Literature", count: project.citations.length, icon: BookOpen },
     { id: "gaps", label: "Gap candidates", count: project.gapCandidates.length, icon: Target },
     { id: "methodology", label: "Methodology", count: project.methodologies.length, icon: FlaskConical },
+    { id: "experiments", label: "Experiments", count: project.linkedExperiments.length, icon: CircleDot },
     { id: "datasets", label: "Datasets", count: project.datasets.length, icon: Database },
     { id: "evidence", label: "Evidence", count: project.evidence.length, icon: FileCheck2 },
   ];
@@ -852,6 +853,52 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                 <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Save methodology draft</button>
               </form>
             </div>
+          </section>
+        )}
+
+        {tab === "experiments" && (
+          <section className="mt-5 rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <SectionHeading title="Linked laboratory experiments" subtitle="Connect research questions and methodology to the actual experiment workspaces used by the project." />
+              <span className="rounded-full border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-[9px] font-mono uppercase tracking-wider text-cyan-200">
+                {project.linkedExperiments.length} linked
+              </span>
+            </div>
+            {project.linkedExperiments.length === 0 ? (
+              <EmptyState icon={FlaskConical} title="No experiments linked" text="Open an experiment from the Smart Lab and use its Research connection panel to attach it to this project." />
+            ) : (
+              <div className="mt-5 grid gap-3 lg:grid-cols-2">
+                {project.linkedExperiments.map((experiment) => (
+                  <article key={experiment.id} className="rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold text-white">{experiment.title}</h3>
+                        <p className="mt-1 text-xs text-slate-500">{experiment.department} · {experiment.subject}</p>
+                      </div>
+                      <span className="rounded-full border border-violet-400/20 px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider text-violet-200">
+                        {experiment.engineType}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-[10px] text-slate-600">Linked {new Date(experiment.linkedAt).toLocaleString()}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Link href={"/smart-lab/" + encodeURIComponent(experiment.experimentId)} className="inline-flex items-center gap-2 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-200">
+                        Open experiment
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                      <button type="button" onClick={() => updateCurrent((current) => ({
+                        ...current,
+                        linkedExperiments: current.linkedExperiments.filter((item) => item.id !== experiment.id),
+                      }))} className="rounded-lg border border-rose-400/20 px-3 py-2 text-xs text-rose-300 hover:bg-rose-400/5">
+                        Unlink
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            <p className="mt-5 border-t border-slate-800 pt-4 text-[10px] leading-5 text-slate-600">
+              Linking records the experiment reference. Run data is still stored in the local experiment history and is not automatically copied into the research evidence register.
+            </p>
           </section>
         )}
 
