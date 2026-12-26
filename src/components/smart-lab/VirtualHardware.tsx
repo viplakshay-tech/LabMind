@@ -829,8 +829,7 @@ function BlenderDipModel({
   description?: string;
   pinCount: number;
 }) {
-  const glbPath =
-    getDipGlbPath(partNumber);
+  const glbPath = getDipGlbPath(partNumber);
 
   if (!glbPath) {
     return (
@@ -843,19 +842,28 @@ function BlenderDipModel({
     );
   }
 
-  const { scene } =
-    useGLTF(glbPath);
-
-  const model = useMemo(
-    () => scene.clone(true),
-    [scene]
+  return (
+    <LoadedBlenderDipModel
+      glbPath={glbPath}
+      position={position}
+      description={description}
+    />
   );
+}
 
-  const modelScale: [
-    number,
-    number,
-    number
-  ] = [
+function LoadedBlenderDipModel({
+  glbPath,
+  position,
+  description,
+}: {
+  glbPath: string;
+  position: HardwarePosition;
+  description?: string;
+}) {
+  const { scene } = useGLTF(glbPath);
+  const model = useMemo(() => scene.clone(true), [scene]);
+
+  const modelScale: [number, number, number] = [
     0.03938,
     0.23307,
     0.07429,
@@ -864,27 +872,14 @@ function BlenderDipModel({
   return (
     <group
       position={position}
-      rotation={[
-        0,
-        Math.PI / 2,
-        0,
-      ]}
+      rotation={[0, Math.PI / 2, 0]}
       scale={modelScale}
     >
       <primitive object={model} />
-
       {description && (
         <Text
-          position={[
-            0,
-            3.56,
-            5.0,
-          ]}
-          rotation={[
-            -Math.PI / 2,
-            0,
-            0,
-          ]}
+          position={[0, 3.56, 5.0]}
+          rotation={[-Math.PI / 2, 0, 0]}
           fontSize={0.055}
           color="#64748b"
           anchorX="center"
