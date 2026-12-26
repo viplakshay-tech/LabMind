@@ -89,6 +89,8 @@ export type ResearchEvidenceKind =
   | "predicted"
   | "ai-generated";
 
+export type LiteratureScreeningStatus = "not-screened" | "include" | "exclude";
+
 export interface ResearchCitation {
   id: string;
   title: string;
@@ -96,6 +98,13 @@ export interface ResearchCitation {
   year?: number;
   doi?: string;
   url?: string;
+  abstract?: string;
+  methodsSummary?: string;
+  keyFindings?: string;
+  limitations?: string;
+  relevanceNotes?: string;
+  screeningStatus: LiteratureScreeningStatus;
+  screenedAt?: string;
   verification: "unverified" | "researcher-verified";
 }
 
@@ -285,6 +294,13 @@ export function normalizeResearchProject(
 
   return {
     ...legacy,
+    citations: Array.isArray(legacy.citations)
+      ? legacy.citations.map((citation) => ({
+          ...citation,
+          screeningStatus:
+            citation.screeningStatus ?? "not-screened",
+        }))
+      : [],
     gapCandidates: Array.isArray(legacy.gapCandidates)
       ? legacy.gapCandidates
       : [],
