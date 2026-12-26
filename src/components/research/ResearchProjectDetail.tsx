@@ -19,6 +19,10 @@ import {
   Target,
 } from "lucide-react";
 
+import { isExperimentRunSnapshot, type ExperimentRunSnapshot } from "@/lib/digitalTwinState";
+import { isCircuitWorkspaceSnapshot } from "@/lib/circuitHistory";
+import type { CircuitWorkspaceSnapshot } from "@/types/circuitWorkspace";
+
 import {
   advanceResearchProject,
   getEvidenceTrustLabel,
@@ -33,6 +37,7 @@ import {
   type ResearchGapStatus,
   type ResearchMethodologyRecord,
   type ResearchProject,
+  type ResearchExperimentLink,
 } from "@/lib/research/researchTypes";
 
 const STORAGE_KEY = "labmind.research-projects.v1";
@@ -398,38 +403,43 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
 
   function importExperimentRunHistory(link: ResearchExperimentLink) {
     try {
-      const stored = window.localStorage.getItem(
-        `labmind.twin-runs.v1:${link.experimentId}`,
-      );
-      if (!stored) {
-        setExperimentImportMessage("No saved run history exists for this experiment in this browser.");
-        return;
-      }
-
-      const parsed: unknown = JSON.parse(stored);
-      const snapshots = Array.isArray(parsed)
-        ? parsed.filter(isExperimentRunSnapshot)
-        : [];
-
-      if (snapshots.length === 0) {
-        setExperimentImportMessage("No valid experiment run snapshots were found.");
-        return;
-      }
-
-      const currentProject = projects.find((item) => item.id === projectId);
+      const existingProject = projects.find((item) => item.id === projectId);
       const existingIds = new Set(
-        (currentProject?.evidence ?? [])
+        (existingProject?.evidence ?? [])
           .map((record) => record.payload?.snapshotId)
           .filter((value): value is string => typeof value === "string"),
       );
-      const additions: ResearchEvidenceRecord[] = snapshots
+
+      const workspaceStored = window.localStorage.getItem(
+        \`labmind.twin-runs.v1:\${link.experimentId}\`,
+      );
+      const workspaceParsed: unknown = workspaceStored
+        ? JSON.parse(workspaceStored)
+        : [];
+      const workspaceSnapshots: ExperimentRunSnapshot[] =
+        Array.isArray(workspaceParsed)
+          ? workspaceParsed.filter(isExperimentRunSnapshot)
+          : [];
+
+      const circuitStored = window.localStorage.getItem(
+        \`labmind.circuit-history.v1:\${link.experimentId}\`,
+      );
+      const circuitParsed: unknown = circuitStored
+        ? JSON.parse(circuitStored)
+        : [];
+      const circuitSnapshots: CircuitWorkspaceSnapshot[] =
+        Array.isArray(circuitParsed)
+          ? circuitParsed.filter(isCircuitWorkspaceSnapshot)
+          : [];
+
+      const workspaceEvidence: ResearchEvidenceRecord[] = workspaceSnapshots
         .filter((snapshot) => !existingIds.has(snapshot.id))
         .map((snapshot) => ({
           id: window.crypto.randomUUID(),
-          label: `${link.title} · Run ${snapshot.runNumber}`,
+          label: \`\${link.title} · Run \${snapshot.runNumber}\`,
           kind: snapshot.classification === "calculated" ? "calculated" : "estimated",
           sourceDescription:
-            `Imported from the LabMind workspace for ${link.title}. ${snapshot.caveat}`,
+            \`Imported from the LabMind workspace for \${link.title}. \${snapshot.caveat}\`,
           createdAt: snapshot.recordedAt,
           reviewed: false,
           validated: false,
@@ -444,8 +454,43 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
           },
         }));
 
+      const circuitEvidence: ResearchEvidenceRecord[] = circuitSnapshots
+        .map((snapshot, index) => ({
+          snapshot,
+          snapshotId: \`\${snapshot.experimentId}:\${snapshot.timestamp}:\${index}\`,
+        }))
+        .filter(({ snapshotId }) => !existingIds.has(snapshotId))
+        .map(({ snapshot, snapshotId }, index) => ({
+          id: window.crypto.randomUUID(),
+          label: \`\${link.title} · Circuit state \${index + 1}\`,
+          kind: "simulated",
+          sourceDescription: [
+            "Imported from the deterministic LabMind digital-circuit simulation.",
+            snapshot.eventLabel ?? "Circuit state transition.",
+            "Outputs were computed by the software logic model; this is not a physical measurement.",
+          ].join(" "),
+          createdAt: snapshot.timestamp,
+          reviewed: false,
+          validated: false,
+          methodVersion: "deterministic-circuit-simulation",
+          payload: {
+            snapshotId,
+            experimentId: snapshot.experimentId,
+            eventLabel: snapshot.eventLabel,
+            inputs: snapshot.inputs,
+            expectedOutputs: snapshot.expectedOutputs,
+            observedOutputs: snapshot.observedOutputs,
+            faults: snapshot.faults,
+          },
+        }));
+
+      const additions = [...workspaceEvidence, ...circuitEvidence];
       if (additions.length === 0) {
-        setExperimentImportMessage("All saved runs from this experiment are already in the evidence register.");
+        setExperimentImportMessage(
+          workspaceSnapshots.length === 0 && circuitSnapshots.length === 0
+            ? "No saved run or circuit-state history exists for this experiment in this browser."
+            : "All saved experiment states from this experiment are already in the evidence register.",
+        );
         return;
       }
 
@@ -454,7 +499,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
         evidence: [...current.evidence, ...additions],
       }));
       setExperimentImportMessage(
-        `Imported ${additions.length} run record${additions.length === 1 ? "" : "s"}. They remain unreviewed evidence.`,
+        \`Imported \${additions.length} evidence record\${additions.length === 1 ? "" : "s"}. They remain unreviewed and unvalidated.\`,
       );
     } catch {
       setExperimentImportMessage("The saved experiment history could not be imported.");
