@@ -165,13 +165,13 @@ async function resolveExperiment(
   }
 
   try {
-    const module =
+    const experimentDataModule =
       (await import("@/data/experimentsData")) as Record<string, unknown>;
 
-    const experiments = Array.isArray(module.experiments)
-      ? module.experiments
-      : Array.isArray(module.default)
-        ? module.default
+    const experiments = Array.isArray(experimentDataModule.experiments)
+      ? experimentDataModule.experiments
+      : Array.isArray(experimentDataModule.default)
+        ? experimentDataModule.default
         : [];
 
     const resolved = experiments.find((item) => {
