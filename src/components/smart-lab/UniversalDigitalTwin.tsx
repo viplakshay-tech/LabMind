@@ -587,7 +587,7 @@ export default function UniversalDigitalTwin({
       <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#070C13] px-5 py-4 sm:px-6">
         <CircleDot className="h-4 w-4 text-emerald-300" />
         <span className="text-xs text-slate-400">
-          {simulationHistory.length > 0 ? "The timeline replays recorded inputs and workspace calculation outputs from this browser session. Estimated outputs are not measured data, and the procedural 3D scene is not a state-accurate physical twin." : "Capability status is catalogue-driven. Workflow previews do not represent validated physical measurements, live telemetry, or hardware-connected digital twins."}
+          {simulationHistory.length > 0 ? "The timeline replays recorded inputs and workspace calculation outputs saved in this browser. The 3D scene remains a procedural preview, not a state-accurate physical twin. Estimated outputs are not measured data, and the procedural 3D scene is not a state-accurate physical twin." : "Capability status is catalogue-driven. Workflow previews do not represent validated physical measurements, live telemetry, or hardware-connected digital twins."}
         </span>
       </div>
     </section>
