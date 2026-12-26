@@ -128,15 +128,19 @@ export default function TroubleshooterView() {
   }, [loadTick]);
 
   useEffect(() => {
-    if (result) {
-      setChecklist(
-        result.checklistSteps.map((step) => ({
-          ...step,
-        })),
-      );
-    } else {
-      setChecklist([]);
-    }
+    const timer = window.setTimeout(() => {
+      if (result) {
+        setChecklist(
+          result.checklistSteps.map((step) => ({
+            ...step,
+          })),
+        );
+      } else {
+        setChecklist([]);
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [result]);
 
   const toggleStep = useCallback((id: number) => {
