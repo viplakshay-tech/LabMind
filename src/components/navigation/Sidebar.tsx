@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BrainCircuit,
+  BookOpen,
   FileText,
   FlaskConical,
   LayoutDashboard,
@@ -33,6 +34,11 @@ const navigation = [
     label: "Vision Inspector",
     href: "/vision-inspector",
     icon: ScanLine,
+  },
+  {
+    label: "Research Workspace",
+    href: "/research",
+    icon: BookOpen,
   },
   {
     label: "Virtual Smart Lab",
