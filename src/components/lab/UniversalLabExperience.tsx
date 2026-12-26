@@ -59,7 +59,17 @@ export default function UniversalLabExperience({
   }, [history, historyHydrated, storageKey]);
 
   const recordRun = useCallback((snapshot: ExperimentRunSnapshot) => {
-    setHistory((current) => [...current, snapshot].slice(-24));
+    setHistory((current) => {
+      const nextRunNumber =
+        current.reduce(
+          (maximum, entry) => Math.max(maximum, entry.runNumber),
+          0,
+        ) + 1;
+      return [
+        ...current,
+        { ...snapshot, runNumber: nextRunNumber },
+      ].slice(-24);
+    });
   }, []);
 
   return (
