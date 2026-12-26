@@ -85,7 +85,9 @@ export default function ResearchWorkspace() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
     } catch {
-      setStorageWarning("Browser storage is unavailable; drafts may not persist after closing this page.");
+      window.setTimeout(() => {
+        setStorageWarning("Browser storage is unavailable; drafts may not persist after closing this page.");
+      }, 0);
     }
   }, [hydrated, projects]);
 
