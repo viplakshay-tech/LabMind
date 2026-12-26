@@ -133,9 +133,13 @@ export default function ResearchAccountPanel() {
     }
 
     if (!supabaseConfigured) {
-      setStatus("unconfigured");
+      const timer = window.setTimeout(() => {
+        if (!cancelled) setStatus("unconfigured");
+      }, 0);
+
       return () => {
         cancelled = true;
+        window.clearTimeout(timer);
       };
     }
 
