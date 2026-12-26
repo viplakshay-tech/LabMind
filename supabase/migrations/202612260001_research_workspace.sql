@@ -146,7 +146,7 @@ returns boolean language sql stable security definer set search_path = public, a
 $$;
 
 create or replace function public.can_view_research_project(target_project_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $
+returns boolean language sql stable security definer set search_path = public, auth as $labmind$
   select exists (
     select 1 from public.research_projects project
     where project.id = target_project_id
@@ -164,10 +164,10 @@ returns boolean language sql stable security definer set search_path = public, a
         )
       )
   );
-$;
+$labmind$;
 
 create or replace function public.can_edit_research_project(target_project_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $
+returns boolean language sql stable security definer set search_path = public, auth as $labmind$
   select exists (
     select 1 from public.research_projects project
     where project.id = target_project_id
@@ -186,10 +186,10 @@ returns boolean language sql stable security definer set search_path = public, a
         )
       )
   );
-$;
+$labmind$;
 
 create or replace function public.can_manage_research_project(target_project_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $
+returns boolean language sql stable security definer set search_path = public, auth as $labmind$
   select exists (
     select 1 from public.research_projects project
     where project.id = target_project_id
@@ -208,7 +208,7 @@ returns boolean language sql stable security definer set search_path = public, a
         )
       )
   );
-$;
+$labmind$;
 
 create or replace function public.is_active_project_institution_member(
   target_project_id uuid,
@@ -219,7 +219,7 @@ language sql
 stable
 security definer
 set search_path = public, auth
-as $
+as $labmind$
   select exists (
     select 1
     from public.research_projects project
@@ -229,7 +229,7 @@ as $
       and membership.user_id = target_user_id
       and membership.status = 'active'
   );
-$;
+$labmind$;
 
 create or replace function public.research_bootstrap_institution_owner()
 returns trigger language plpgsql security definer set search_path = public as $$
