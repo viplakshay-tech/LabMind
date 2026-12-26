@@ -86,6 +86,7 @@ export type ResearchEvidenceKind =
   | "observed"
   | "simulated"
   | "calculated"
+  | "estimated"
   | "predicted"
   | "ai-generated";
 
@@ -333,6 +334,8 @@ export function getEvidenceTrustLabel(kind: ResearchEvidenceKind): string {
       return "Simulated output";
     case "calculated":
       return "Calculated result";
+    case "estimated":
+      return "Estimated workspace output";
     case "predicted":
       return "Prediction";
     case "ai-generated":
