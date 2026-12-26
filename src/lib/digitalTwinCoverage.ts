@@ -56,10 +56,10 @@ export function getTwinCoverage(
   if (core) {
     return {
       kind: "core",
-      label: "Specialized circuit 3D + temporal workflow preview",
-      shortLabel: "CORE 3D + TIME",
+      label: "Simulation-linked circuit 3D + 4D state replay",
+      shortLabel: "CORE 3D + 4D REPLAY",
       description:
-        "The original software-driven circuit workspace is available with a staged temporal workflow preview. It responds to the software simulation, but it is not synchronized to a physical circuit board.",
+        "The deterministic circuit logic model drives the 3D circuit scene, and recorded input/output states can be replayed over time. This is a software-simulated twin, not a physical hardware connection.",
       has3DRepresentation: true,
       hasTemporalPreview: true,
       simulationLinked: true,
