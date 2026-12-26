@@ -12,6 +12,7 @@ export interface ActiveFault {
 }
 
 export interface CircuitWorkspaceSnapshot {
+  id?: string;
   experimentId: string;
   inputs: Record<string, number>;
   expectedOutputs: Record<string, number>;
