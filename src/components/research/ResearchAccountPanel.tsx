@@ -432,7 +432,7 @@ export default function ResearchAccountPanel() {
             <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Before using cloud access</div>
             <p className="mt-2 text-xs leading-6 text-slate-500">
               The development project must have the LabMind research migrations applied.
-              Email confirmation settings are controlled by that Supabase project's Auth configuration.
+              Email confirmation settings are controlled by that Supabase project&apos;s Auth configuration.
             </p>
           </div>
         </div>
