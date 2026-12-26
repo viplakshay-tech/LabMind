@@ -65,6 +65,45 @@ values (
   auth.uid()
 );
 
+insert into public.research_citations (id, project_id, title, created_by) values (
+  '50000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  'Authorship fixture citation',
+  auth.uid()
+);
+
+insert into public.research_evidence (id, project_id, label, evidence_kind, source_description, created_by) values (
+  '60000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  'Authorship fixture evidence',
+  'observed',
+  'Synthetic CI-only fixture',
+  auth.uid()
+);
+
+insert into public.research_gap_candidates (id, project_id, title, description, created_by) values (
+  '70000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  'Authorship fixture gap',
+  'Synthetic candidate used to verify immutable creator fields.',
+  auth.uid()
+);
+
+insert into public.research_methodologies (id, project_id, title, approach, created_by) values (
+  '80000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  'Authorship fixture method',
+  'Synthetic method used to verify immutable creator fields.',
+  auth.uid()
+);
+
+insert into public.research_project_experiments (id, project_id, experiment_id, title, linked_by) values (
+  '90000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  'rls-smoke-experiment',
+  'Authorship fixture experiment',
+  auth.uid()
+);
 -- A project editor may view their own project but must not grant editor/owner roles.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 do $project_editor_test$
@@ -90,6 +129,57 @@ begin
   exception
     when insufficient_privilege then
       raise notice 'PASS: project editor cannot grant elevated roles';
+  end;
+
+
+  begin
+    update public.research_citations
+    set created_by = auth.uid()
+    where id = '50000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: editor changed citation creator';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: citation creator provenance is immutable';
+  end;
+
+  begin
+    update public.research_evidence
+    set created_by = auth.uid()
+    where id = '60000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: editor changed evidence creator';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: evidence creator provenance is immutable';
+  end;
+
+  begin
+    update public.research_gap_candidates
+    set created_by = auth.uid()
+    where id = '70000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: editor changed gap creator';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: research-gap creator provenance is immutable';
+  end;
+
+  begin
+    update public.research_methodologies
+    set created_by = auth.uid()
+    where id = '80000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: editor changed methodology creator';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: methodology creator provenance is immutable';
+  end;
+
+  begin
+    update public.research_project_experiments
+    set linked_by = auth.uid()
+    where id = '90000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: editor changed experiment linker';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: experiment-link authorship is immutable';
   end;
 
   begin
