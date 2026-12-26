@@ -59,7 +59,7 @@ create index if not exists research_methodologies_project_idx
 create or replace function public.research_touch_methodology_updated_at()
 returns trigger
 language plpgsql
-set search_path = public
+set search_path = pg_catalog
 as $$
 begin
   new.updated_at = now();
@@ -71,6 +71,10 @@ drop trigger if exists research_touch_methodologies on public.research_methodolo
 create trigger research_touch_methodologies
 before update on public.research_methodologies
 for each row execute function public.research_touch_methodology_updated_at();
+
+revoke execute on function public.research_touch_methodology_updated_at() from public, anon, authenticated;
+revoke all on table public.research_gap_candidates, public.research_gap_candidate_citations, public.research_methodologies from public, anon, authenticated;
+grant select, insert, update, delete on table public.research_gap_candidates, public.research_gap_candidate_citations, public.research_methodologies to authenticated;
 
 alter table public.research_gap_candidates enable row level security;
 alter table public.research_gap_candidate_citations enable row level security;
