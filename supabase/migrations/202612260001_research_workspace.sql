@@ -299,7 +299,14 @@ for insert with check (
 );
 drop policy if exists "Institution admins can update memberships" on public.institution_memberships;
 create policy "Institution admins can update memberships" on public.institution_memberships
-for update using (public.is_institution_admin(institution_id))
+for update
+using (
+  public.is_institution_owner(institution_id)
+  or (
+    public.is_institution_admin(institution_id)
+    and role not in ('owner', 'institution_admin')
+  )
+)
 with check (
   public.is_institution_admin(institution_id)
   and (
@@ -309,7 +316,13 @@ with check (
 );
 drop policy if exists "Institution admins can remove memberships" on public.institution_memberships;
 create policy "Institution admins can remove memberships" on public.institution_memberships
-for delete using (public.is_institution_admin(institution_id));
+for delete using (
+  public.is_institution_owner(institution_id)
+  or (
+    public.is_institution_admin(institution_id)
+    and role not in ('owner', 'institution_admin')
+  )
+);
 
 drop policy if exists "Project collaborators can view projects" on public.research_projects;
 create policy "Project collaborators can view projects" on public.research_projects
