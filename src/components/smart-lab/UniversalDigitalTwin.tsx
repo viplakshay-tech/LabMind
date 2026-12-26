@@ -489,7 +489,7 @@ export default function UniversalDigitalTwin({
             </div>
 
             <input
-              aria-label="4D timeline scrubber"
+              aria-label="Temporal workflow preview scrubber"
               type="range"
               min={0}
               max={frames.length - 1}
@@ -523,7 +523,7 @@ export default function UniversalDigitalTwin({
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-xs font-semibold text-[#041018]"
               >
                 {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                {playing ? "Pause 4D" : "Play 4D"}
+                {playing ? "Pause preview" : "Play preview"}
               </button>
 
               <button
@@ -551,7 +551,7 @@ export default function UniversalDigitalTwin({
                   setPlaying(false);
                 }}
                 className="rounded-xl border border-slate-800 bg-slate-950/50 p-2.5 text-slate-400 hover:text-white"
-                aria-label="Reset 4D timeline"
+                aria-label="Reset temporal preview"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>

@@ -92,8 +92,8 @@ const CAPABILITY_LABELS: Record<string, string> = {
   viva: "AI Viva",
   report: "Reports",
   analytics: "Analytics",
-  digitalTwin3D: "3D Twin",
-  timeline4D: "4D Timeline",
+  digitalTwin3D: "3D Preview",
+  timeline4D: "Temporal Workflow Preview",
 };
 
 const ENGINE_LABELS: Record<string, string> = {
@@ -646,7 +646,7 @@ export default function ExperimentsPage() {
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <TwinCoverageCard active={twinCoverage === "core"} onClick={() => { resetFilters(); setTwinCoverage("core"); }} title="Specialized Core" count={coreTwinCount} detail="Original interactive hardware 3D + specialized circuit 4D." tone="green" />
+            <TwinCoverageCard active={twinCoverage === "core"} onClick={() => { resetFilters(); setTwinCoverage("core"); }} title="State-linked Circuit Twin" count={coreTwinCount} detail="Software-simulated circuit twin with state-linked 3D and 4D replay. No physical board is connected." tone="green" />
             <TwinCoverageCard active={twinCoverage === "preview"} onClick={() => { resetFilters(); setTwinCoverage("preview"); }} title="Registered 3D Preview" count={preview3DCount} detail="A procedural 3D scene is registered; it is not necessarily an experiment-specific or state-linked model." tone="cyan" />
             <TwinCoverageCard active={twinCoverage === "timeline"} onClick={() => { resetFilters(); setTwinCoverage("timeline"); }} title="Temporal Workflow Preview" count={temporalPreviewCount} detail="A staged timeline is available without claiming state-synchronized 4D behavior." tone="violet" />
             <TwinCoverageCard active={twinCoverage === "none"} onClick={() => { resetFilters(); setTwinCoverage("none"); }} title="Not Enabled" count={twinNotEnabledCount} detail="No registered 3D or temporal preview capability for this experiment." tone="default" />
@@ -841,7 +841,7 @@ export default function ExperimentsPage() {
                 }
                 options={["core", "preview", "timeline", "none"]}
                 formatter={(value) => {
-                  if (value === "core") return "Specialized Core 3D + 4D";
+                  if (value === "core") return "State-linked circuit 3D + 4D replay";
                   if (value === "preview") return "Registered 3D Preview";
                   if (value === "timeline") return "Temporal Workflow Preview";
                   return "Not Enabled";

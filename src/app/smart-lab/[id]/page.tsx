@@ -94,7 +94,7 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
       <div className="mx-auto max-w-[1550px] space-y-6">
         <section className="overflow-hidden rounded-2xl border border-cyan-500/10 bg-[#0B1018]/80 p-6 backdrop-blur-xl">
           <div className="text-[10px] font-mono uppercase tracking-[0.25em] text-cyan-400">
-            Virtual Smart Lab · Universal Digital Twin Platform
+            Virtual Smart Lab · Capability-aware Workspace
           </div>
 
           <div className="mt-2 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -128,12 +128,12 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
 
           <div className="mt-5 grid gap-2 sm:grid-cols-3">
             <StatusChip
-              label="3D Preview"
+              label={isCoreCircuit ? "3D Circuit Twin" : "3D Preview"}
               value={twin3DAvailable ? "AVAILABLE" : "UNAVAILABLE"}
               tone="cyan"
             />
             <StatusChip
-              label="4D Timeline"
+              label={isCoreCircuit ? "4D State Replay" : "Temporal Workflow Preview"}
               value={timeline4DAvailable ? "AVAILABLE" : "UNAVAILABLE"}
               tone="green"
             />

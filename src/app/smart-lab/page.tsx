@@ -88,8 +88,8 @@ const CAPABILITY_LABELS: Record<string, string> = {
   viva: "AI Viva",
   report: "Reports",
   analytics: "Analytics",
-  digitalTwin3D: "3D Twin",
-  timeline4D: "4D Timeline",
+  digitalTwin3D: "3D Preview",
+  timeline4D: "Temporal Workflow Preview",
 };
 
 const ENGINE_LABELS: Record<string, string> = {
@@ -617,9 +617,9 @@ export default function SmartLabPage() {
                   icon={Layers3}
                 />
                 <MetricCard
-                  label="3D + 4D"
+                  label="3D / Time Preview"
                   value={`${digitalTwin3DCount}/${timeline4DCount}`}
-                  detail="Registered 3D / temporal-preview capabilities"
+                  detail="Separate catalogue capabilities; not universal state-linked twins"
                   icon={Activity}
                 />
               </div>

@@ -46,7 +46,7 @@ export default function TopHeader() {
           </div>
 
           <div className="lab-panel-low flex items-center gap-2 px-3 py-2">
-            <Wifi className="h-4 w-4 text-emerald-400" />
+            <Wifi className="h-4 w-4 text-slate-500" />
 
             <div>
               <div className="lab-mono text-[10px] text-slate-500">
