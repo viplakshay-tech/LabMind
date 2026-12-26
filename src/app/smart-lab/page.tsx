@@ -619,7 +619,7 @@ export default function SmartLabPage() {
                 <MetricCard
                   label="3D + 4D"
                   value={`${digitalTwin3DCount}/${timeline4DCount}`}
-                  detail="3D Twin / 4D Timeline coverage"
+                  detail="Registered 3D / temporal-preview capabilities"
                   icon={Activity}
                 />
               </div>
@@ -769,11 +769,12 @@ export default function SmartLabPage() {
                 onChange={(value) =>
                   setTwinCoverage(value as "all" | TwinCoverageKind)
                 }
-                options={["core", "asset", "universal"]}
+                options={["core", "asset", "timeline", "none"]}
                 formatter={(value) => {
                   if (value === "core") return "Specialized Core 3D + 4D";
-                  if (value === "asset") return "Asset 3D + Universal 4D";
-                  return "Universal Procedural 3D + 4D";
+                  if (value === "asset") return "Registered 3D representation";
+                  if (value === "timeline") return "Temporal preview only";
+                  return "No twin capability enabled";
                 }}
               />
               <SelectField
