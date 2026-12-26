@@ -231,6 +231,37 @@ as $labmind$
   );
 $labmind$;
 
+create or replace function public.research_protect_institution_creator()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $protect_institution$
+begin
+  if new.created_by is distinct from old.created_by then
+    raise exception 'Institution creator is immutable'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$protect_institution$;
+
+create or replace function public.research_protect_project_tenant()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $protect_project$
+begin
+  if new.institution_id is distinct from old.institution_id
+     or new.created_by is distinct from old.created_by then
+    raise exception 'Research project institution and creator are immutable'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$protect_project$;
+
 create or replace function public.research_bootstrap_institution_owner()
 returns trigger language plpgsql security definer set search_path = pg_catalog as $$
 begin
@@ -254,6 +285,16 @@ $$;
 drop trigger if exists research_touch_institutions on public.institutions;
 create trigger research_touch_institutions before update on public.institutions
 for each row execute function public.research_touch_updated_at();
+drop trigger if exists research_protect_institution_creator on public.institutions;
+create trigger research_protect_institution_creator
+before update on public.institutions
+for each row execute function public.research_protect_institution_creator();
+
+drop trigger if exists research_protect_project_tenant on public.research_projects;
+create trigger research_protect_project_tenant
+before update on public.research_projects
+for each row execute function public.research_protect_project_tenant();
+
 drop trigger if exists research_touch_projects on public.research_projects;
 create trigger research_touch_projects before update on public.research_projects
 for each row execute function public.research_touch_updated_at();
@@ -264,6 +305,8 @@ drop trigger if exists research_project_owner_bootstrap on public.research_proje
 create trigger research_project_owner_bootstrap after insert on public.research_projects
 for each row execute function public.research_bootstrap_project_owner();
 
+revoke execute on function public.research_protect_institution_creator() from public, anon, authenticated;
+revoke execute on function public.research_protect_project_tenant() from public, anon, authenticated;
 revoke execute on function public.research_touch_updated_at() from public, anon, authenticated;
 revoke execute on function public.research_bootstrap_institution_owner() from public, anon, authenticated;
 revoke execute on function public.research_bootstrap_project_owner() from public, anon, authenticated;
