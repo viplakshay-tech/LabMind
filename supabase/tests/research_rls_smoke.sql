@@ -1,5 +1,32 @@
 begin;
 
+-- Grants and RLS are separate controls; verify the migration grants explicitly.
+do $
+begin
+  if has_table_privilege('anon', 'public.research_projects', 'select')
+     or has_table_privilege('anon', 'public.research_projects', 'insert') then
+    raise exception 'Security failed: anon has direct access to research projects';
+  end if;
+
+  if not has_table_privilege('authenticated', 'public.research_projects', 'select')
+     or not has_table_privilege('authenticated', 'public.research_projects', 'insert')
+     or not has_table_privilege('authenticated', 'public.research_projects', 'update')
+     or not has_table_privilege('authenticated', 'public.research_projects', 'delete') then
+    raise exception 'Security failed: authenticated is missing expected research project grants';
+  end if;
+
+  if has_function_privilege('anon', 'public.can_view_research_project(uuid)', 'execute') then
+    raise exception 'Security failed: anon can execute the project access helper';
+  end if;
+
+  if not has_function_privilege('authenticated', 'public.can_view_research_project(uuid)', 'execute') then
+    raise exception 'Security failed: authenticated cannot execute the project access helper';
+  end if;
+
+  raise notice 'PASS: table grants and helper-function execute grants are restricted';
+end;
+$;
+
 insert into auth.users (id) values
   ('10000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002'),
