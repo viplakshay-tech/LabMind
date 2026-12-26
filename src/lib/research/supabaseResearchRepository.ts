@@ -251,7 +251,7 @@ export async function saveResearchProjectToInstitution(
       reviewed_at: evidence.reviewedAt ?? null,
       validated: evidence.validated,
       validation_notes: evidence.validationNotes ?? "",
-      created_by: user.id,
+      created_by: evidenceCreators.get(evidence.id) ?? user.id,
       created_at: evidence.createdAt,
     };
   });
@@ -351,6 +351,17 @@ export async function saveResearchProjectToInstitution(
     assertNoError(result.error, "Unable to back up methodology records");
   }
 
+  const existingExperimentLinks = await supabase
+    .from("research_project_experiments")
+    .select("id, linked_by")
+    .eq("project_id", project.id);
+
+  assertNoError(existingExperimentLinks.error, "Unable to preserve experiment-link authorship");
+
+  const experimentLinkers = new Map(
+    (existingExperimentLinks.data ?? []).map((row) => [row.id, row.linked_by]),
+  );
+
   const experimentRows = project.linkedExperiments.map((experiment) => {
     requireUuid(experiment.id, "Research experiment-link ID");
     return {
@@ -361,7 +372,7 @@ export async function saveResearchProjectToInstitution(
       department: experiment.department,
       subject: experiment.subject,
       engine_type: experiment.engineType,
-      linked_by: user.id,
+      linked_by: experimentLinkers.get(experiment.id) ?? user.id,
       linked_at: experiment.linkedAt,
     };
   });
