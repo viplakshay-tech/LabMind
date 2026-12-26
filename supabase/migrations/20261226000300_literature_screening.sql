@@ -37,7 +37,7 @@ create index if not exists research_citations_literature_search_idx
 create or replace function public.research_touch_citation_updated_at()
 returns trigger
 language plpgsql
-set search_path = public
+set search_path = pg_catalog
 as $$
 begin
   new.updated_at = now();
@@ -49,6 +49,8 @@ drop trigger if exists research_touch_citations on public.research_citations;
 create trigger research_touch_citations
 before update on public.research_citations
 for each row execute function public.research_touch_citation_updated_at();
+
+revoke execute on function public.research_touch_citation_updated_at() from public, anon, authenticated;
 
 comment on column public.research_citations.screening_status is
   'Researcher decision for the literature review set; separate from source verification status.';
