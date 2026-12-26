@@ -18,6 +18,7 @@ export interface CircuitWorkspaceSnapshot {
   observedOutputs: Record<string, number>;
   faults: ActiveFault[];
   timestamp: string;
+  eventLabel?: string;
 }
 
 export interface CircuitWorkspaceState {
@@ -26,6 +27,7 @@ export interface CircuitWorkspaceState {
   expectedOutputs: Record<string, number>;
   observedOutputs: Record<string, number>;
   faults: ActiveFault[];
+  eventLabel: string;
 }
 
 export type CircuitWorkspaceAction =
