@@ -1615,7 +1615,8 @@ export default function SmartLab3D() {
           <button
             type="button"
             onClick={reset}
-            className="mt-5 w-full rounded-lg border border-slate-600/50 bg-slate-900/70 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-primary/50 hover:text-primary"
+            disabled={selectedHistoryIndex !== null}
+            className="mt-5 w-full rounded-lg border border-slate-600/50 bg-slate-900/70 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             Reset Circuit
           </button>
