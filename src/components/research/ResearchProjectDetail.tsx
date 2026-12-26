@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 
 import { isExperimentRunSnapshot, type ExperimentRunSnapshot } from "@/lib/digitalTwinState";
+import { supabase } from "@/lib/supabase";
 import { isCircuitWorkspaceSnapshot } from "@/lib/circuitHistory";
 import type { CircuitWorkspaceSnapshot } from "@/types/circuitWorkspace";
 
@@ -434,9 +435,21 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     setGapSuggestions([]);
 
     try {
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) {
+        throw new Error("Sign in to the verified development Supabase project before requesting AI gap suggestions.");
+      }
+
       const response = await fetch("/api/research/gap-suggestions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + accessToken,
+        },
         body: JSON.stringify({
           project: {
             title: project?.title,
