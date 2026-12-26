@@ -243,6 +243,7 @@ export function CircuitWorkspaceProvider({
     if (!historyHydrated || state.experiment?.id !== experiment.id) return;
 
     const snapshot: CircuitWorkspaceSnapshot = {
+      id: window.crypto.randomUUID(),
       experimentId: experiment.id,
       inputs: { ...state.inputs },
       expectedOutputs: { ...state.expectedOutputs },
@@ -328,6 +329,7 @@ export function CircuitWorkspaceProvider({
     if (!state.experiment) return;
 
     const snapshot: CircuitWorkspaceSnapshot = {
+      id: window.crypto.randomUUID(),
       experimentId: state.experiment.id,
       inputs: state.inputs,
       expectedOutputs: state.expectedOutputs,
