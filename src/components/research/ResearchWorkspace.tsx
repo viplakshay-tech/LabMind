@@ -27,6 +27,7 @@ import {
   createResearchProject,
   getResearchProgress,
   isResearchProject,
+  normalizeResearchProject,
   RESEARCH_STAGES,
   type ResearchMode,
   type ResearchProject,
@@ -65,7 +66,7 @@ export default function ResearchWorkspace() {
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setProjects(parsed.filter(isResearchProject));
+          setProjects(parsed.filter(isResearchProject).map(normalizeResearchProject));
         }
       }
     } catch {
