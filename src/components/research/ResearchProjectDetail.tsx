@@ -411,7 +411,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       );
 
       const workspaceStored = window.localStorage.getItem(
-        \`labmind.twin-runs.v1:\${link.experimentId}\`,
+        `labmind.twin-runs.v1:${link.experimentId}`,
       );
       const workspaceParsed: unknown = workspaceStored
         ? JSON.parse(workspaceStored)
@@ -422,7 +422,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
           : [];
 
       const circuitStored = window.localStorage.getItem(
-        \`labmind.circuit-history.v1:\${link.experimentId}\`,
+        `labmind.circuit-history.v1:${link.experimentId}`,
       );
       const circuitParsed: unknown = circuitStored
         ? JSON.parse(circuitStored)
@@ -436,10 +436,10 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
         .filter((snapshot) => !existingIds.has(snapshot.id))
         .map((snapshot) => ({
           id: window.crypto.randomUUID(),
-          label: \`\${link.title} · Run \${snapshot.runNumber}\`,
+          label: `${link.title} · Run ${snapshot.runNumber}`,
           kind: snapshot.classification === "calculated" ? "calculated" : "estimated",
           sourceDescription:
-            \`Imported from the LabMind workspace for \${link.title}. \${snapshot.caveat}\`,
+            `Imported from the LabMind workspace for ${link.title}. ${snapshot.caveat}`,
           createdAt: snapshot.recordedAt,
           reviewed: false,
           validated: false,
@@ -457,12 +457,12 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       const circuitEvidence: ResearchEvidenceRecord[] = circuitSnapshots
         .map((snapshot, index) => ({
           snapshot,
-          snapshotId: \`\${snapshot.experimentId}:\${snapshot.timestamp}:\${index}\`,
+          snapshotId: `${snapshot.experimentId}:${snapshot.timestamp}:${index}`,
         }))
         .filter(({ snapshotId }) => !existingIds.has(snapshotId))
         .map(({ snapshot, snapshotId }, index) => ({
           id: window.crypto.randomUUID(),
-          label: \`\${link.title} · Circuit state \${index + 1}\`,
+          label: `${link.title} · Circuit state ${index + 1}`,
           kind: "simulated",
           sourceDescription: [
             "Imported from the deterministic LabMind digital-circuit simulation.",
@@ -499,7 +499,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
         evidence: [...current.evidence, ...additions],
       }));
       setExperimentImportMessage(
-        \`Imported \${additions.length} evidence record\${additions.length === 1 ? "" : "s"}. They remain unreviewed and unvalidated.\`,
+        `Imported ${additions.length} evidence record${additions.length === 1 ? "" : "s"}. They remain unreviewed and unvalidated.`,
       );
     } catch {
       setExperimentImportMessage("The saved experiment history could not be imported.");
