@@ -551,11 +551,7 @@ export default function UniversalLabWorkspace({
         recordedAt: new Date().toISOString(),
         parameters,
         outputs: nextResults,
-        classification:
-          experiment.engineType === "numerical" ||
-          experiment.engineType === "engineering-lab"
-            ? "calculated"
-            : "estimated",
+        classification: "estimated",
         caveat:
           "Captured from the current LabMind workspace calculation template. This record is not a physical measurement or a validated domain-specific simulation.",
       });
