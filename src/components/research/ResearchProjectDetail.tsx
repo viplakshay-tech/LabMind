@@ -58,7 +58,13 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     year: "",
     doi: "",
     url: "",
+    abstract: "",
+    methodsSummary: "",
+    keyFindings: "",
+    limitations: "",
+    relevanceNotes: "",
   });
+  const [citationScreeningNotes, setCitationScreeningNotes] = useState<Record<string, string>>({});
   const [datasetDraft, setDatasetDraft] = useState({
     name: "",
     source: "",
@@ -141,6 +147,12 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       year: citationDraft.year ? Number(citationDraft.year) : undefined,
       doi: citationDraft.doi.trim() || undefined,
       url: citationDraft.url.trim() || undefined,
+      abstract: citationDraft.abstract.trim() || undefined,
+      methodsSummary: citationDraft.methodsSummary.trim() || undefined,
+      keyFindings: citationDraft.keyFindings.trim() || undefined,
+      limitations: citationDraft.limitations.trim() || undefined,
+      relevanceNotes: citationDraft.relevanceNotes.trim() || undefined,
+      screeningStatus: "not-screened",
       verification: "unverified",
     };
 
@@ -148,7 +160,18 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       ...current,
       citations: [...current.citations, citation],
     }));
-    setCitationDraft({ title: "", authors: "", year: "", doi: "", url: "" });
+    setCitationDraft({
+      title: "",
+      authors: "",
+      year: "",
+      doi: "",
+      url: "",
+      abstract: "",
+      methodsSummary: "",
+      keyFindings: "",
+      limitations: "",
+      relevanceNotes: "",
+    });
   }
 
   function verifyCitation(citationId: string) {
@@ -160,6 +183,30 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
           : citation,
       ),
     }));
+  }
+
+  function screenCitation(
+    citationId: string,
+    screeningStatus: "include" | "exclude",
+  ) {
+    const notes = (citationScreeningNotes[citationId] ?? "").trim();
+    if (!notes) return;
+
+    const screenedAt = new Date().toISOString();
+    updateCurrent((current) => ({
+      ...current,
+      citations: current.citations.map((citation) =>
+        citation.id === citationId
+          ? {
+              ...citation,
+              screeningStatus,
+              relevanceNotes: notes,
+              screenedAt,
+            }
+          : citation,
+      ),
+    }));
+    setCitationScreeningNotes((current) => ({ ...current, [citationId]: "" }));
   }
 
   function addDataset(event: FormEvent<HTMLFormElement>) {
@@ -533,11 +580,41 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                           {citation.verification}
                         </span>
                       </div>
+                      {citation.abstract && <p className="mt-3 text-xs leading-5 text-slate-400">{citation.abstract}</p>}
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        {[
+                          ["Methods", citation.methodsSummary],
+                          ["Key findings", citation.keyFindings],
+                          ["Limitations", citation.limitations],
+                          ["Relevance", citation.relevanceNotes],
+                        ].filter(([, value]) => value).map(([label, value]) => (
+                          <div key={label} className="rounded-xl border border-slate-800 bg-black/20 p-3">
+                            <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">{label}</div>
+                            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-400">{value}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3">
+                        <span className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Screening</span>
+                        <span className={"rounded-full border px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider " + (citation.screeningStatus === "include" ? "border-emerald-400/20 text-emerald-300" : citation.screeningStatus === "exclude" ? "border-rose-400/20 text-rose-300" : "border-amber-400/20 text-amber-300")}>
+                          {citation.screeningStatus}
+                        </span>
+                      </div>
                       {citation.verification !== "researcher-verified" && (
-                        <button type="button" onClick={() => verifyCitation(citation.id)} className="mt-4 rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-400/5">
+                        <button type="button" onClick={() => verifyCitation(citation.id)} className="mt-3 rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-400/5">
                           Mark as verified after source check
                         </button>
                       )}
+                      <div className="mt-4 rounded-xl border border-slate-800 bg-black/20 p-3">
+                        <label className="block">
+                          <span className="mb-2 block text-[9px] font-mono uppercase tracking-wider text-slate-500">Screening rationale</span>
+                          <textarea rows={2} value={citationScreeningNotes[citation.id] ?? ""} onChange={(event) => setCitationScreeningNotes((current) => ({ ...current, [citation.id]: event.target.value }))} className="field-control resize-y" placeholder="Explain relevance, inclusion or exclusion criteria, and reasons..." />
+                        </label>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <button type="button" disabled={!(citationScreeningNotes[citation.id] ?? "").trim()} onClick={() => screenCitation(citation.id, "include")} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 disabled:opacity-40">Include in review set</button>
+                          <button type="button" disabled={!(citationScreeningNotes[citation.id] ?? "").trim()} onClick={() => screenCitation(citation.id, "exclude")} className="rounded-lg border border-rose-400/20 px-3 py-2 text-xs text-rose-300 disabled:opacity-40">Exclude from review set</button>
+                        </div>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -564,6 +641,26 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                 <Field label="Publisher / source URL">
                   <input type="url" value={citationDraft.url} onChange={(event) => setCitationDraft({ ...citationDraft, url: event.target.value })} className="field-control" placeholder="https://..." />
                 </Field>
+                <details className="rounded-xl border border-slate-800 bg-slate-950/30 p-3">
+                  <summary className="cursor-pointer text-xs font-medium text-slate-300">Add literature review notes</summary>
+                  <div className="mt-3 space-y-3">
+                    <Field label="Abstract / scope">
+                      <textarea rows={3} value={citationDraft.abstract} onChange={(event) => setCitationDraft({ ...citationDraft, abstract: event.target.value })} className="field-control resize-y" placeholder="Summarise the source's scope without copying long passages..." />
+                    </Field>
+                    <Field label="Methods used">
+                      <textarea rows={2} value={citationDraft.methodsSummary} onChange={(event) => setCitationDraft({ ...citationDraft, methodsSummary: event.target.value })} className="field-control resize-y" />
+                    </Field>
+                    <Field label="Key findings">
+                      <textarea rows={2} value={citationDraft.keyFindings} onChange={(event) => setCitationDraft({ ...citationDraft, keyFindings: event.target.value })} className="field-control resize-y" />
+                    </Field>
+                    <Field label="Limitations">
+                      <textarea rows={2} value={citationDraft.limitations} onChange={(event) => setCitationDraft({ ...citationDraft, limitations: event.target.value })} className="field-control resize-y" />
+                    </Field>
+                    <Field label="Relevance to this project">
+                      <textarea rows={2} value={citationDraft.relevanceNotes} onChange={(event) => setCitationDraft({ ...citationDraft, relevanceNotes: event.target.value })} className="field-control resize-y" />
+                    </Field>
+                  </div>
+                </details>
                 <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Add unverified reference</button>
               </form>
             </div>
