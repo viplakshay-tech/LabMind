@@ -119,6 +119,9 @@ export interface ResearchEvidenceRecord {
   createdAt: string;
   validated: boolean;
   validationNotes?: string;
+  methodVersion?: string;
+  datasetId?: string;
+  payload?: Record<string, unknown>;
 }
 
 export interface ResearchProject {
