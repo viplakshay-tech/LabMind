@@ -61,6 +61,29 @@ function assertNoError(error: { message: string } | null, action: string) {
   if (error) throw new Error(action + ": " + error.message);
 }
 
+type ResearchChildTable =
+  | "research_citations"
+  | "research_datasets"
+  | "research_evidence"
+  | "research_gap_candidates"
+  | "research_methodologies";
+
+async function getExistingCreatorMap(
+  table: ResearchChildTable,
+  projectId: string,
+): Promise<Map<string, string>> {
+  const result = await supabase
+    .from(table)
+    .select("id, created_by")
+    .eq("project_id", projectId);
+
+  assertNoError(result.error, "Unable to preserve existing research record creators");
+
+  return new Map(
+    (result.data ?? []).map((row) => [row.id, row.created_by]),
+  );
+}
+
 async function requireCurrentUser() {
   const { data, error } = await supabase.auth.getUser();
   assertNoError(error, "Unable to verify the signed-in account");
@@ -91,26 +114,61 @@ export async function saveResearchProjectToInstitution(
     throw new Error("Your account does not have an active membership in the selected institution.");
   }
 
-  const projectWrite = await supabase.from("research_projects").upsert(
-    {
+  const existingProject = await supabase
+    .from("research_projects")
+    .select("id, institution_id, created_by")
+    .eq("id", project.id)
+    .maybeSingle();
+
+  assertNoError(existingProject.error, "Unable to inspect the existing research project");
+
+  const projectFields = {
+    title: project.title,
+    domain: project.domain,
+    summary: project.summary,
+    research_question: project.researchQuestion,
+    hypothesis: project.hypothesis,
+    mode: project.mode,
+    stage: project.stage,
+    status: project.status,
+    tags: project.tags,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (existingProject.data) {
+    if (existingProject.data.institution_id !== institutionId) {
+      throw new Error("A research project cannot be moved to a different institution during backup.");
+    }
+
+    const projectWrite = await supabase
+      .from("research_projects")
+      .update(projectFields)
+      .eq("id", project.id);
+    assertNoError(projectWrite.error, "Unable to update research project");
+  } else {
+    const projectWrite = await supabase.from("research_projects").insert({
+      ...projectFields,
       id: project.id,
       institution_id: institutionId,
-      title: project.title,
-      domain: project.domain,
-      summary: project.summary,
-      research_question: project.researchQuestion,
-      hypothesis: project.hypothesis,
-      mode: project.mode,
-      stage: project.stage,
-      status: project.status,
-      tags: project.tags,
       created_by: user.id,
       created_at: project.createdAt,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "id" },
-  );
-  assertNoError(projectWrite.error, "Unable to save research project");
+    });
+    assertNoError(projectWrite.error, "Unable to create research project");
+  }
+
+  const [
+    citationCreators,
+    datasetCreators,
+    evidenceCreators,
+    gapCreators,
+    methodologyCreators,
+  ] = await Promise.all([
+    getExistingCreatorMap("research_citations", project.id),
+    getExistingCreatorMap("research_datasets", project.id),
+    getExistingCreatorMap("research_evidence", project.id),
+    getExistingCreatorMap("research_gap_candidates", project.id),
+    getExistingCreatorMap("research_methodologies", project.id),
+  ]);
 
   const citationRows = project.citations.map((citation) => {
     requireUuid(citation.id, "Citation ID");
@@ -131,7 +189,7 @@ export async function saveResearchProjectToInstitution(
       screening_status: citation.screeningStatus ?? "not-screened",
       screened_by: citation.screenedAt ? user.id : null,
       screened_at: citation.screenedAt ?? null,
-      created_by: user.id,
+      created_by: citationCreators.get(citation.id) ?? user.id,
     };
   });
 
@@ -159,7 +217,7 @@ export async function saveResearchProjectToInstitution(
       imported_at: dataset.importedAt,
       units: dataset.units ?? {},
       provenance_notes: dataset.notes ?? "",
-      created_by: user.id,
+      created_by: datasetCreators.get(dataset.id) ?? user.id,
     };
   });
 
@@ -219,7 +277,7 @@ export async function saveResearchProjectToInstitution(
       review_notes: gap.reviewNotes ?? "",
       reviewed_by: gap.reviewedAt ? user.id : null,
       reviewed_at: gap.reviewedAt ?? null,
-      created_by: user.id,
+      created_by: gapCreators.get(gap.id) ?? user.id,
       created_at: gap.createdAt,
     };
   });
@@ -279,7 +337,7 @@ export async function saveResearchProjectToInstitution(
       limitations: methodology.limitations,
       method_version: methodology.version,
       status: methodology.status,
-      created_by: user.id,
+      created_by: methodologyCreators.get(methodology.id) ?? user.id,
       updated_by: user.id,
       created_at: methodology.createdAt,
       updated_at: methodology.updatedAt,
