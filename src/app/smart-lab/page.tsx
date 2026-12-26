@@ -667,7 +667,7 @@ export default function SmartLabPage() {
                   setCapability("digitalTwin3D");
                 }}
               >
-                3D Twin
+                3D Preview
               </QuickButton>
 
               <QuickButton
@@ -677,7 +677,7 @@ export default function SmartLabPage() {
                   setCapability("timeline4D");
                 }}
               >
-                4D Timeline
+                Temporal
               </QuickButton>
 
               <QuickButton
@@ -773,7 +773,7 @@ export default function SmartLabPage() {
                 formatter={(value) => {
                   if (value === "core") return "Specialized Core 3D + 4D";
                   if (value === "preview") return "Registered 3D preview";
-                  if (value === "timeline") return "Temporal preview only";
+                  if (value === "timeline") return "Temporal workflow preview";
                   return "No twin capability enabled";
                 }}
               />
