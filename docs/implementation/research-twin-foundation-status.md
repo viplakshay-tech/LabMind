@@ -33,7 +33,7 @@ This status separates committed code from deployed infrastructure. A migration f
 
 ### Supabase schema foundation
 
-- Seven migration files cover institutions, active memberships, project collaboration, citations, literature screening, datasets, evidence provenance, research-gap candidates, methodology records, experiment links, review-state separation, and project/dataset tenant integrity.
+- Eight migration files cover institutions, active memberships, project collaboration, citations, literature screening, datasets, evidence provenance, research-gap candidates, methodology records, experiment links, review-state separation, and project/dataset tenant integrity.
 - Row-level policies restrict institution and project access and protect elevated membership roles.
 - .env.example gives safe placeholder names; real values belong only in local .env.local.
 
