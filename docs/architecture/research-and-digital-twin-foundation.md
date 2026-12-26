@@ -35,11 +35,13 @@ A 3D model, temporal animation, workflow timeline, simulation, and connected phy
 - A hardware-connected twin requires an implemented device adapter and verified telemetry path.
 - A visual placeholder must not imply physical connection, measurement, validation, or simulation fidelity.
 
-The current interface labels registered 3D and temporal previews separately and explicitly reports that physical hardware is not connected.
+The eight original digital-electronics circuit workspaces now provide the first state-linked software twin: their deterministic circuit logic computes outputs from the active inputs, the 3D circuit scene renders those same input/output state variables, and every distinct state transition is retained as a browser-local event snapshot. The 4D replay controls select or play those snapshots, and the scene and telemetry sidebar render from the selected historical frame. Input changes, reset, and injected faults produce new state events. The replay is read-only; users return to Live before editing. The twin remains software-simulated and is not connected to a physical circuit board.
+
+Other catalogue experiments continue to use separately labelled procedural 3D previews and/or staged temporal workflow previews only where their capability registry enables them. The generic procedural scene is not automatically an experiment-specific digital twin. Physical hardware connectivity is not implemented.
 
 ## Persistence and tenancy
 
-The initial Research Workspace stores drafts in browser local storage. This is a working UI prototype, not multi-user persistence.
+The initial Research Workspace stores drafts in browser local storage. The core circuit state timeline and non-core experiment calculation-run history are also stored locally per experiment. These are working local prototypes, not multi-user persistence.
 
 The Supabase migrations in the migrations directory introduce institution membership, project collaboration roles, citations and literature screening, dataset provenance, evidence provenance, candidate research gaps, methodology records, research-to-experiment links, and row-level security. They are schema artifacts and have not been applied to a Supabase project. The application is not yet wired to these tables.
 
