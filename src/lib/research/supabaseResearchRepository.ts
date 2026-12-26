@@ -66,22 +66,73 @@ type ResearchChildTable =
   | "research_datasets"
   | "research_evidence"
   | "research_gap_candidates"
-  | "research_methodologies";
+  | "research_methodologies"
+  | "research_project_experiments";
 
-async function getExistingCreatorMap(
+async function getExistingAuthorMap(
   table: ResearchChildTable,
   projectId: string,
+  authorColumn: "created_by" | "linked_by",
 ): Promise<Map<string, string>> {
   const result = await supabase
     .from(table)
-    .select("id, created_by")
+    .select("id, " + authorColumn)
     .eq("project_id", projectId);
 
-  assertNoError(result.error, "Unable to preserve existing research record creators");
+  assertNoError(result.error, "Unable to preserve existing research record authorship");
 
   return new Map(
-    (result.data ?? []).map((row) => [row.id, row.created_by]),
+    (result.data ?? []).map((row) => [
+      String(row.id),
+      String(row[authorColumn] ?? ""),
+    ]),
   );
+}
+
+/**
+ * PostgreSQL RLS checks INSERT policy predicates for proposed rows in
+ * INSERT ... ON CONFLICT DO UPDATE. Split writes so an existing author's
+ * immutable identity is never re-submitted as a new INSERT.
+ */
+async function saveRowsPreservingAuthor(
+  table: ResearchChildTable,
+  rows: Array<Record<string, unknown>>,
+  existingAuthors: Map<string, string>,
+  authorColumn: "created_by" | "linked_by",
+  projectId: string,
+  actionLabel: string,
+): Promise<void> {
+  const newRows = rows.filter((row) => !existingAuthors.has(String(row.id)));
+  const existingRows = rows.filter((row) => existingAuthors.has(String(row.id)));
+
+  if (newRows.length > 0) {
+    const inserted = await supabase.from(table).insert(newRows);
+    assertNoError(inserted.error, "Unable to create " + actionLabel);
+  }
+
+  for (const row of existingRows) {
+    const values = { ...row };
+    const id = String(values.id);
+    delete values.id;
+    delete values.project_id;
+    delete values[authorColumn];
+
+    const updated = await supabase
+      .from(table)
+      .update(values)
+      .eq("id", id)
+      .eq("project_id", projectId)
+      .select("id")
+      .maybeSingle();
+
+    assertNoError(updated.error, "Unable to update " + actionLabel);
+    if (!updated.data) {
+      throw new Error(
+        "The signed-in user cannot update " + actionLabel + " record " + id +
+        " in the selected research project.",
+      );
+    }
+  }
 }
 
 async function requireCurrentUser() {
@@ -163,11 +214,11 @@ export async function saveResearchProjectToInstitution(
     gapCreators,
     methodologyCreators,
   ] = await Promise.all([
-    getExistingCreatorMap("research_citations", project.id),
-    getExistingCreatorMap("research_datasets", project.id),
-    getExistingCreatorMap("research_evidence", project.id),
-    getExistingCreatorMap("research_gap_candidates", project.id),
-    getExistingCreatorMap("research_methodologies", project.id),
+    getExistingAuthorMap("research_citations", project.id, "created_by"),
+    getExistingAuthorMap("research_datasets", project.id, "created_by"),
+    getExistingAuthorMap("research_evidence", project.id, "created_by"),
+    getExistingAuthorMap("research_gap_candidates", project.id, "created_by"),
+    getExistingAuthorMap("research_methodologies", project.id, "created_by"),
   ]);
 
   const citationRows = project.citations.map((citation) => {
@@ -193,12 +244,14 @@ export async function saveResearchProjectToInstitution(
     };
   });
 
-  if (citationRows.length > 0) {
-    const result = await supabase
-      .from("research_citations")
-      .upsert(citationRows, { onConflict: "id" });
-    assertNoError(result.error, "Unable to back up literature references");
-  }
+  await saveRowsPreservingAuthor(
+    "research_citations",
+    citationRows,
+    citationCreators,
+    "created_by",
+    project.id,
+    "literature references",
+  );
 
   const datasetRows = project.datasets.map((dataset) => {
     requireUuid(dataset.id, "Dataset ID");
@@ -221,12 +274,14 @@ export async function saveResearchProjectToInstitution(
     };
   });
 
-  if (datasetRows.length > 0) {
-    const result = await supabase
-      .from("research_datasets")
-      .upsert(datasetRows, { onConflict: "id" });
-    assertNoError(result.error, "Unable to back up dataset provenance");
-  }
+  await saveRowsPreservingAuthor(
+    "research_datasets",
+    datasetRows,
+    datasetCreators,
+    "created_by",
+    project.id,
+    "dataset provenance",
+  );
 
   const datasetIds = new Set(project.datasets.map((dataset) => dataset.id));
   const evidenceRows = project.evidence.map((evidence) => {
@@ -256,12 +311,14 @@ export async function saveResearchProjectToInstitution(
     };
   });
 
-  if (evidenceRows.length > 0) {
-    const result = await supabase
-      .from("research_evidence")
-      .upsert(evidenceRows, { onConflict: "id" });
-    assertNoError(result.error, "Unable to back up research evidence");
-  }
+  await saveRowsPreservingAuthor(
+    "research_evidence",
+    evidenceRows,
+    evidenceCreators,
+    "created_by",
+    project.id,
+    "research evidence",
+  );
 
   const gapRows = project.gapCandidates.map((gap) => {
     requireUuid(gap.id, "Research-gap candidate ID");
@@ -282,12 +339,14 @@ export async function saveResearchProjectToInstitution(
     };
   });
 
-  if (gapRows.length > 0) {
-    const result = await supabase
-      .from("research_gap_candidates")
-      .upsert(gapRows, { onConflict: "id" });
-    assertNoError(result.error, "Unable to back up research-gap candidates");
-  }
+  await saveRowsPreservingAuthor(
+    "research_gap_candidates",
+    gapRows,
+    gapCreators,
+    "created_by",
+    project.id,
+    "research-gap candidates",
+  );
 
   const desiredLinks = project.gapCandidates.flatMap((gap) =>
     gap.sourceCitationIds
@@ -344,22 +403,19 @@ export async function saveResearchProjectToInstitution(
     };
   });
 
-  if (methodologyRows.length > 0) {
-    const result = await supabase
-      .from("research_methodologies")
-      .upsert(methodologyRows, { onConflict: "id" });
-    assertNoError(result.error, "Unable to back up methodology records");
-  }
+  await saveRowsPreservingAuthor(
+    "research_methodologies",
+    methodologyRows,
+    methodologyCreators,
+    "created_by",
+    project.id,
+    "methodology records",
+  );
 
-  const existingExperimentLinks = await supabase
-    .from("research_project_experiments")
-    .select("id, linked_by")
-    .eq("project_id", project.id);
-
-  assertNoError(existingExperimentLinks.error, "Unable to preserve experiment-link authorship");
-
-  const experimentLinkers = new Map(
-    (existingExperimentLinks.data ?? []).map((row) => [row.id, row.linked_by]),
+  const experimentLinkers = await getExistingAuthorMap(
+    "research_project_experiments",
+    project.id,
+    "linked_by",
   );
 
   const experimentRows = project.linkedExperiments.map((experiment) => {
@@ -377,12 +433,14 @@ export async function saveResearchProjectToInstitution(
     };
   });
 
-  if (experimentRows.length > 0) {
-    const result = await supabase
-      .from("research_project_experiments")
-      .upsert(experimentRows, { onConflict: "id" });
-    assertNoError(result.error, "Unable to back up experiment links");
-  }
+  await saveRowsPreservingAuthor(
+    "research_project_experiments",
+    experimentRows,
+    experimentLinkers,
+    "linked_by",
+    project.id,
+    "experiment links",
+  );
 }
 
 export async function backUpResearchProjectsToInstitution(
