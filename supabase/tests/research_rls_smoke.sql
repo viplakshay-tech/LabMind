@@ -102,7 +102,7 @@ where institution_id = '20000000-0000-4000-8000-000000000001'
   and user_id = '10000000-0000-4000-8000-000000000002';
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-do $
+do $institution_role_test$
 declare
   affected_rows integer;
 begin
@@ -126,7 +126,7 @@ begin
   end if;
   raise notice 'PASS: institution admin cannot remove the owner membership';
 end;
-$;
+$institution_role_test$;
 
 -- Suspending an institution member revokes project access even if project membership remains.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
@@ -136,7 +136,7 @@ where institution_id = '20000000-0000-4000-8000-000000000001'
   and user_id = '10000000-0000-4000-8000-000000000002';
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
-do $
+do $suspended_member_test$
 declare
   visible_projects integer;
 begin
@@ -148,7 +148,7 @@ begin
   end if;
   raise notice 'PASS: suspended institution member loses project access';
 end;
-$;
+$suspended_member_test$;
 
 -- An active institution member who is not a project collaborator must not see the project.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
