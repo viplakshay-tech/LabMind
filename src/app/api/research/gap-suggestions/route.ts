@@ -102,6 +102,43 @@ function validateSuggestions(
   return suggestions;
 }
 
+async function readLimitedBody(
+  request: Request,
+  maximumBytes: number,
+): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maximumBytes) {
+        await reader.cancel();
+        return null;
+      }
+
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new TextDecoder().decode(combined);
+}
+
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
   const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
@@ -141,16 +178,22 @@ export async function POST(request: Request) {
     );
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > 60000) {
-    return Response.json({ error: "The literature context is too large." }, { status: 413 });
+  const rawBody = await readLimitedBody(request, 60000);
+  if (rawBody === null) {
+    return Response.json(
+      { error: "The literature context is too large." },
+      { status: 413 },
+    );
   }
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody);
   } catch {
-    return Response.json({ error: "A valid JSON request body is required." }, { status: 400 });
+    return Response.json(
+      { error: "A valid JSON request body is required." },
+      { status: 400 },
+    );
   }
 
   if (!body || typeof body !== "object") {
