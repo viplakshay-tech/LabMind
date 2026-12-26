@@ -11,19 +11,23 @@ export const CORE_TWIN_EXPERIMENT_IDS = new Set([
   "sr-flip-flop",
 ]);
 
-export type TwinCoverageKind = "core" | "asset" | "universal";
+export type TwinCoverageKind = "core" | "asset" | "timeline" | "none";
 
 export type TwinCoverage = {
   kind: TwinCoverageKind;
   label: string;
   shortLabel: string;
   description: string;
-  assetBacked3D: boolean;
-  specializedHardware3D: boolean;
-  specialized4D: boolean;
-  universal3D: true;
-  universal4D: true;
+  has3DRepresentation: boolean;
+  hasTemporalPreview: boolean;
+  simulationLinked: boolean;
+  hardwareConnected: false;
 };
+
+type TwinCapabilitySource = Pick<
+  LabCatalogExperiment,
+  "id" | "catalogStatus" | "capabilities"
+>;
 
 export function isCoreTwinExperiment(
   experiment: Pick<LabCatalogExperiment, "id" | "catalogStatus">,
@@ -34,64 +38,81 @@ export function isCoreTwinExperiment(
   );
 }
 
+/**
+ * Reports only capabilities explicitly registered for an experiment.
+ *
+ * A rendered 3D scene or a staged timeline is not automatically a
+ * simulation-linked or hardware-connected digital twin.
+ */
 export function getTwinCoverage(
-  experiment: Pick<
-    LabCatalogExperiment,
-    "id" | "catalogStatus" | "capabilities"
-  >,
+  experiment: TwinCapabilitySource,
 ): TwinCoverage {
   const core = isCoreTwinExperiment(experiment);
-  const assetBacked = Boolean(experiment.capabilities?.digitalTwin3D);
+  const has3DRepresentation =
+    core || Boolean(experiment.capabilities?.digitalTwin3D);
+  const hasTemporalPreview =
+    core || Boolean(experiment.capabilities?.timeline4D);
 
   if (core) {
     return {
       kind: "core",
-      label: "Specialized 3D + 4D Hardware Twin",
-      shortLabel: "CORE 3D + 4D",
+      label: "Specialized circuit 3D + temporal preview",
+      shortLabel: "CORE 3D + TIME",
       description:
-        "The original interactive circuit hardware twin is preserved, with the universal 4D session timeline layered on top.",
-      assetBacked3D: assetBacked,
-      specializedHardware3D: true,
-      specialized4D: true,
-      universal3D: true,
-      universal4D: true,
+        "The original software-driven circuit workspace is available with a staged temporal preview. It is not synchronized to a physical circuit board.",
+      has3DRepresentation: true,
+      hasTemporalPreview: true,
+      simulationLinked: true,
+      hardwareConnected: false,
     };
   }
 
-  if (assetBacked) {
+  if (has3DRepresentation) {
     return {
       kind: "asset",
-      label: "Asset-Backed 3D + Universal 4D",
-      shortLabel: "ASSET 3D + 4D",
+      label: hasTemporalPreview
+        ? "Registered 3D representation + temporal preview"
+        : "Registered 3D representation",
+      shortLabel: hasTemporalPreview ? "3D + TIME" : "3D AVAILABLE",
+      description: hasTemporalPreview
+        ? "The catalogue registers 3D and temporal-preview capabilities. Live model-state synchronization and physical hardware connectivity are not asserted."
+        : "The catalogue registers a 3D representation. A temporal preview is not currently enabled for this experiment.",
+      has3DRepresentation: true,
+      hasTemporalPreview,
+      simulationLinked: false,
+      hardwareConnected: false,
+    };
+  }
+
+  if (hasTemporalPreview) {
+    return {
+      kind: "timeline",
+      label: "Temporal workflow preview only",
+      shortLabel: "TIME ONLY",
       description:
-        "This experiment already has an asset-backed 3D twin in the catalogue; the universal 4D timeline adds state replay and temporal context.",
-      assetBacked3D: true,
-      specializedHardware3D: false,
-      specialized4D: false,
-      universal3D: true,
-      universal4D: true,
+        "A staged workflow preview is available, but this experiment does not currently register a dedicated 3D representation.",
+      has3DRepresentation: false,
+      hasTemporalPreview: true,
+      simulationLinked: false,
+      hardwareConnected: false,
     };
   }
 
   return {
-    kind: "universal",
-    label: "Universal Procedural 3D + 4D",
-    shortLabel: "UNIVERSAL 3D + 4D",
+    kind: "none",
+    label: "Digital twin capability not enabled",
+    shortLabel: "NOT ENABLED",
     description:
-      "This experiment uses the new engine-aware procedural 3D twin and the shared 4D experiment timeline, even without a bespoke 3D asset.",
-    assetBacked3D: false,
-    specializedHardware3D: false,
-    specialized4D: false,
-    universal3D: true,
-    universal4D: true,
+      "No 3D representation or temporal-preview capability is registered for this experiment yet. Its lab workspace remains available where separately supported.",
+    has3DRepresentation: false,
+    hasTemporalPreview: false,
+    simulationLinked: false,
+    hardwareConnected: false,
   };
 }
 
 export function getTwinCoverageLabel(
-  experiment: Pick<
-    LabCatalogExperiment,
-    "id" | "catalogStatus" | "capabilities"
-  >,
+  experiment: TwinCapabilitySource,
 ): string {
   return getTwinCoverage(experiment).label;
 }
