@@ -788,7 +788,7 @@ function MultiplexerScene({
         <VirtualSwitch
           key={name}
           position={[-2.15, 0.55, -0.78 + index * 0.5]}
-          value={displayInputs[name] ?? 0}
+          value={inputs[name] ?? 0}
           label={`${name} = ${inputs[name] ?? 0}`}
           onToggle={() => onToggle(name)}
         />
