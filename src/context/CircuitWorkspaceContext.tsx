@@ -235,37 +235,36 @@ export function CircuitWorkspaceProvider({
   const historyStorageKey = `labmind.circuit-history.v1:${experiment.id}`;
 
   useEffect(() => {
-    setHistory([]);
-    setSelectedHistoryIndex(null);
-    setHistoryHydrated(false);
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(historyStorageKey);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            const restoredHistory = parsed
+              .filter(isCircuitWorkspaceSnapshot)
+              .filter((snapshot) => snapshot.experimentId === experiment.id)
+              .slice(-HISTORY_LIMIT);
 
-    try {
-      const saved = window.localStorage.getItem(historyStorageKey);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const restoredHistory = parsed
-            .filter(isCircuitWorkspaceSnapshot)
-            .filter((snapshot) => snapshot.experimentId === experiment.id)
-            .slice(-HISTORY_LIMIT);
-
-          setHistory(restoredHistory);
-          const latestSnapshot = restoredHistory[restoredHistory.length - 1];
-          if (latestSnapshot) {
-            dispatch({
-              type: "RESTORE_SNAPSHOT",
-              snapshot: latestSnapshot,
-            });
+            setHistory(restoredHistory);
+            const latestSnapshot = restoredHistory[restoredHistory.length - 1];
+            if (latestSnapshot) {
+              dispatch({
+                type: "RESTORE_SNAPSHOT",
+                snapshot: latestSnapshot,
+              });
+            }
           }
         }
+      } catch {
+        // Keep the live circuit usable even when local storage is unavailable.
+      } finally {
+        setHistoryHydrated(true);
       }
-    } catch {
-      // Keep the live circuit usable even when local storage is unavailable.
-    } finally {
-      setHistoryHydrated(true);
-    }
-  }, [experiment.id, historyStorageKey]);
+    }, 0);
 
+    return () => window.clearTimeout(timer);
+  }, [experiment.id, historyStorageKey]);
   useEffect(() => {
     if (!historyHydrated || state.experiment?.id !== experiment.id) return;
 
@@ -280,23 +279,26 @@ export function CircuitWorkspaceProvider({
       eventLabel: state.eventLabel,
     };
 
-    setHistory((current) => {
-      const last = current[current.length - 1];
-      if (
-        last &&
-        last.experimentId === snapshot.experimentId &&
-        JSON.stringify(last.inputs) === JSON.stringify(snapshot.inputs) &&
-        JSON.stringify(last.expectedOutputs) === JSON.stringify(snapshot.expectedOutputs) &&
-        JSON.stringify(last.observedOutputs) === JSON.stringify(snapshot.observedOutputs) &&
-        JSON.stringify(last.faults) === JSON.stringify(snapshot.faults)
-      ) {
-        return current;
-      }
+    const timer = window.setTimeout(() => {
+      setHistory((current) => {
+        const last = current[current.length - 1];
+        if (
+          last &&
+          last.experimentId === snapshot.experimentId &&
+          JSON.stringify(last.inputs) === JSON.stringify(snapshot.inputs) &&
+          JSON.stringify(last.expectedOutputs) === JSON.stringify(snapshot.expectedOutputs) &&
+          JSON.stringify(last.observedOutputs) === JSON.stringify(snapshot.observedOutputs) &&
+          JSON.stringify(last.faults) === JSON.stringify(snapshot.faults)
+        ) {
+          return current;
+        }
 
-      return [...current, snapshot].slice(-HISTORY_LIMIT);
-    });
+        return [...current, snapshot].slice(-HISTORY_LIMIT);
+      });
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [experiment.id, historyHydrated, state]);
-
   useEffect(() => {
     if (!historyHydrated) return;
     try {
