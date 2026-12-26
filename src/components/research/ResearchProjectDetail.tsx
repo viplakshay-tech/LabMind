@@ -10,7 +10,9 @@ import {
   CircleDot,
   Clock3,
   Database,
+  Download,
   FileCheck2,
+  FileJson2,
   FileText,
   FlaskConical,
   Link2,
@@ -641,6 +643,221 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
   const isArchived = project.status === "archived";
   const isPaused = project.status === "on-hold";
 
+  function exportResearchRecord(format: "markdown" | "json") {
+    if (!project) return;
+
+    const exportedAt = new Date().toISOString();
+    const safeName =
+      project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
+      "research-project";
+
+    let content: string;
+    let mimeType: string;
+    let extension: string;
+
+    if (format === "json") {
+      content = JSON.stringify(
+        {
+          format: "LabMind Research Record",
+          formatVersion: 1,
+          exportedAt,
+          storageScope: "browser-local-prototype",
+          project,
+        },
+        null,
+        2,
+      );
+      mimeType = "application/json";
+      extension = "json";
+    } else {
+      const clean = (value: string | undefined) =>
+        (value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+      const lines: string[] = [
+        `# ${project.title}`,
+        "",
+        `- Domain: ${project.domain}`,
+        `- Mode: ${project.mode}`,
+        `- Status: ${project.status}`,
+        `- Current stage: ${currentStage.title}`,
+        `- Created: ${project.createdAt}`,
+        `- Updated: ${project.updatedAt}`,
+        `- Exported: ${exportedAt}`,
+        "",
+        "> Exported from LabMind's browser-local research prototype. This report preserves recorded classifications and review states; it does not certify findings or technical validation.",
+        "",
+        "## Research objective",
+        "",
+        project.summary || "No project summary recorded.",
+        "",
+        "## Research question",
+        "",
+        project.researchQuestion,
+        "",
+        "## Working hypothesis",
+        "",
+        project.hypothesis || "No hypothesis recorded.",
+        "",
+        "## Literature register",
+        "",
+      ];
+
+      if (project.citations.length === 0) {
+        lines.push("No references recorded.", "");
+      } else {
+        for (const citation of project.citations) {
+          lines.push(
+            `### ${citation.title}`,
+            "",
+            `- Authors: ${citation.authors || "Not recorded"}`,
+            `- Year: ${citation.year ?? "Not recorded"}`,
+            `- DOI: ${citation.doi || "Not recorded"}`,
+            `- Source: ${citation.url || "Not recorded"}`,
+            `- Source verification: ${citation.verification}`,
+            `- Screening decision: ${citation.screeningStatus}`,
+            `- Screening date: ${citation.screenedAt || "Not recorded"}`,
+            `- Scope / abstract notes: ${clean(citation.abstract) || "Not recorded"}`,
+            `- Methods: ${clean(citation.methodsSummary) || "Not recorded"}`,
+            `- Key findings: ${clean(citation.keyFindings) || "Not recorded"}`,
+            `- Limitations: ${clean(citation.limitations) || "Not recorded"}`,
+            `- Relevance / screening rationale: ${clean(citation.relevanceNotes) || "Not recorded"}`,
+            "",
+          );
+        }
+      }
+
+      lines.push("## Candidate research gaps", "");
+      if (project.gapCandidates.length === 0) {
+        lines.push("No gap candidates recorded.", "");
+      } else {
+        for (const gap of project.gapCandidates) {
+          const linkedTitles = project.citations
+            .filter((citation) => gap.sourceCitationIds.includes(citation.id))
+            .map((citation) => citation.title);
+          lines.push(
+            `### ${gap.title}`,
+            "",
+            `- Origin: ${gap.origin}`,
+            `- Status: ${gap.status}`,
+            `- Created: ${gap.createdAt}`,
+            `- Reviewed: ${gap.reviewedAt || "Not reviewed"}`,
+            "",
+            gap.description,
+            "",
+            `Evidence rationale: ${gap.evidenceRationale || "Not recorded"}`,
+            `Linked sources: ${linkedTitles.join("; ") || "None"}`,
+            `Review notes: ${gap.reviewNotes || "Not recorded"}`,
+            "",
+          );
+        }
+      }
+
+      lines.push("## Methodology and experiment design", "");
+      if (project.methodologies.length === 0) {
+        lines.push("No methodology records.", "");
+      } else {
+        for (const method of project.methodologies) {
+          lines.push(
+            `### ${method.title} (${method.version})`,
+            "",
+            `- Status: ${method.status}`,
+            `- Updated: ${method.updatedAt}`,
+            "",
+            method.approach,
+            "",
+            `- Variables: ${method.variables || "Not recorded"}`,
+            `- Controls: ${method.controls || "Not recorded"}`,
+            `- Procedure: ${method.procedure || "Not recorded"}`,
+            `- Assumptions: ${method.assumptions || "Not recorded"}`,
+            `- Limitations: ${method.limitations || "Not recorded"}`,
+            "",
+          );
+        }
+      }
+
+      lines.push("## Linked experiments", "");
+      for (const experiment of project.linkedExperiments) {
+        lines.push(
+          `- **${experiment.title}** — ${experiment.department} / ${experiment.subject}; engine: ${experiment.engineType}; ID: ${experiment.experimentId}; linked: ${experiment.linkedAt}`,
+        );
+      }
+      if (project.linkedExperiments.length === 0) lines.push("No experiments linked.");
+      lines.push("");
+
+      lines.push("## Dataset provenance", "");
+      if (project.datasets.length === 0) {
+        lines.push("No datasets registered.", "");
+      } else {
+        for (const dataset of project.datasets) {
+          lines.push(
+            `### ${dataset.name}`,
+            "",
+            `- Source / collection: ${dataset.source}`,
+            `- Collected: ${dataset.collectedAt || "Not recorded"}`,
+            `- Imported: ${dataset.importedAt}`,
+            `- Checksum: ${dataset.checksum || "Not captured"}`,
+            `- License: ${dataset.license || "Not recorded"}`,
+            `- Units: ${JSON.stringify(dataset.units ?? {})}`,
+            `- Notes: ${dataset.notes || "Not recorded"}`,
+            "",
+          );
+        }
+      }
+
+      lines.push("## Evidence and results provenance", "");
+      if (project.evidence.length === 0) {
+        lines.push("No evidence records.", "");
+      } else {
+        for (const record of project.evidence) {
+          lines.push(
+            `### ${record.label}`,
+            "",
+            `- Origin: ${record.kind}`,
+            `- Recorded: ${record.createdAt}`,
+            `- Researcher reviewed: ${record.reviewed ? "Yes" : "No"}`,
+            `- Review date: ${record.reviewedAt || "Not recorded"}`,
+            `- Technical validation: ${record.validated ? "Recorded" : "Not recorded"}`,
+            `- Method / model version: ${record.methodVersion || "Not recorded"}`,
+            "",
+            record.sourceDescription,
+            "",
+            `Review notes: ${record.reviewNotes || "Not recorded"}`,
+            `Validation notes: ${record.validationNotes || "Not recorded"}`,
+            `Captured payload: ${record.payload ? JSON.stringify(record.payload) : "None"}`,
+            "",
+          );
+        }
+      }
+
+      lines.push(
+        "## Research lifecycle",
+        "",
+        ...RESEARCH_STAGES.map(
+          (stage, index) =>
+            `- [${index <= currentStageIndex ? "x" : " "}] ${stage.title}`,
+        ),
+        "",
+        "## Interpretation note",
+        "",
+        "Observed, simulated, calculated, estimated, predicted, and AI-generated records retain distinct origins. Researcher review is not equivalent to technical validation. Candidate gaps are not verified discoveries.",
+        "",
+      );
+
+      content = lines.join("\n");
+      mimeType = "text/markdown;charset=utf-8";
+      extension = "md";
+    }
+
+    const blob = new Blob([content], { type: mimeType });
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = `${safeName}-research-record.${extension}`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+
   const tabs: Array<{ id: TabId; label: string; count?: number; icon: typeof BookOpen }> = [
     { id: "overview", label: "Overview", icon: Target },
     { id: "literature", label: "Literature", count: project.citations.length, icon: BookOpen },
@@ -670,6 +887,16 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
               <h1 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">{project.title}</h1>
               <p className="mt-2 text-sm text-slate-400">{project.domain} · {project.mode}</p>
               {project.summary && <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300">{project.summary}</p>}
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button type="button" onClick={() => exportResearchRecord("markdown")} className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/20 bg-cyan-300/5 px-3 py-2.5 text-xs text-cyan-100 transition hover:bg-cyan-300/10">
+                  <Download className="h-4 w-4" />
+                  Export report
+                </button>
+                <button type="button" onClick={() => exportResearchRecord("json")} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-black/20 px-3 py-2.5 text-xs text-slate-300 transition hover:border-slate-500 hover:text-white">
+                  <FileJson2 className="h-4 w-4" />
+                  Export JSON
+                </button>
+              </div>
             </div>
 
             <div className="min-w-[220px] rounded-2xl border border-white/10 bg-black/20 p-4">
