@@ -127,25 +127,32 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
   });
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) setProjects(parsed.filter(isResearchProject).map(normalizeResearchProject));
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            setProjects(parsed.filter(isResearchProject).map(normalizeResearchProject));
+          }
+        }
+      } catch {
+        setStorageWarning("Research drafts could not be loaded from browser storage.");
+      } finally {
+        setHydrated(true);
       }
-    } catch {
-      setStorageWarning("Research drafts could not be loaded from browser storage.");
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
+    }, 0);
 
+    return () => window.clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
     } catch {
-      setStorageWarning("Browser storage is unavailable; changes may not persist after closing this page.");
+      window.setTimeout(() => {
+        setStorageWarning("Browser storage is unavailable; changes may not persist after closing this page.");
+      }, 0);
     }
   }, [hydrated, projects]);
 
