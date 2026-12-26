@@ -3,6 +3,7 @@ import { CircuitWorkspaceProvider } from "@/context/CircuitWorkspaceContext";
 import SmartLab3D from "@/components/smart-lab/SmartLab3D";
 import UniversalDigitalTwin from "@/components/smart-lab/UniversalDigitalTwin";
 import UniversalLabExperience from "@/components/lab/UniversalLabExperience";
+import AttachExperimentToResearch from "@/components/research/AttachExperimentToResearch";
 import { catalogExperiments } from "@/data/labCatalog";
 import { experiments } from "@/data/experimentsData";
 import { getTwinCoverage } from "@/lib/digitalTwinCoverage";
@@ -145,17 +146,25 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
           </div>
         </section>
 
+        <AttachExperimentToResearch
+          experimentId={resolvedExperiment.id}
+          title={resolvedExperiment.title}
+          department={resolvedExperiment.department}
+          subject={resolvedExperiment.subject}
+          engineType={String(resolvedExperiment.engineType)}
+        />
+
         {isCoreCircuit && coreExperiment ? (
           <section className="rounded-2xl border border-cyan-500/10 bg-[#0B1018]/70 p-4 sm:p-6">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-cyan-400">
-                  Specialized Hardware Twin
+                  Specialized Circuit Twin
                 </div>
                 <p className="mt-1 text-sm text-slate-400">
-                  The original deterministic circuit twin remains the
-                  high-fidelity hardware scene for the eight core ECE
-                  experiments.
+                  The original deterministic software circuit workspace remains the
+                  specialized 3D circuit representation for the eight core ECE
+                  experiments. It is not connected to a physical circuit board.
                 </p>
               </div>
               <div className="rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] text-emerald-300">
