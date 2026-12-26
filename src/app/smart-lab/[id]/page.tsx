@@ -92,8 +92,8 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
     }
   ).capabilities;
 
-  const twin3DAvailable = capabilities?.digitalTwin3D ?? true;
-  const timeline4DAvailable = capabilities?.timeline4D ?? true;
+  const twin3DAvailable = coverage.has3DRepresentation;
+  const timeline4DAvailable = coverage.hasTemporalPreview;
 
   return (
     <main className="min-h-screen bg-[#05070B] px-4 py-8 text-white sm:px-6 lg:px-8">
