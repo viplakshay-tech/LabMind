@@ -161,6 +161,9 @@ export interface ResearchEvidenceRecord {
   kind: ResearchEvidenceKind;
   sourceDescription: string;
   createdAt: string;
+  reviewed: boolean;
+  reviewNotes?: string;
+  reviewedAt?: string;
   validated: boolean;
   validationNotes?: string;
   methodVersion?: string;
@@ -313,6 +316,31 @@ export function normalizeResearchProject(
           screeningStatus:
             citation.screeningStatus ?? "not-screened",
         }))
+      : [],
+    evidence: Array.isArray(legacy.evidence)
+      ? legacy.evidence.map((record) => {
+          const oldRecord = record as ResearchEvidenceRecord & {
+            reviewed?: boolean;
+            reviewNotes?: string;
+            reviewedAt?: string;
+          };
+          if (typeof oldRecord.reviewed === "boolean") {
+            return oldRecord;
+          }
+          const wasPreviouslyReviewed = Boolean(oldRecord.validated);
+          return {
+            ...oldRecord,
+            reviewed: wasPreviouslyReviewed,
+            reviewNotes: wasPreviouslyReviewed
+              ? oldRecord.validationNotes
+              : undefined,
+            reviewedAt: wasPreviouslyReviewed
+              ? oldRecord.createdAt
+              : undefined,
+            validated: false,
+            validationNotes: undefined,
+          };
+        })
       : [],
     gapCandidates: Array.isArray(legacy.gapCandidates)
       ? legacy.gapCandidates
