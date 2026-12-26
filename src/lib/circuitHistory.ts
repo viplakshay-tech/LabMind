@@ -34,6 +34,7 @@ export function isCircuitWorkspaceSnapshot(
   };
 
   return (
+    (snapshot.id === undefined || typeof snapshot.id === "string") &&
     typeof snapshot.experimentId === "string" &&
     typeof snapshot.timestamp === "string" &&
     isNumericRecord(snapshot.inputs) &&
