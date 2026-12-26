@@ -17,6 +17,8 @@ create index if not exists research_project_experiments_project_idx
   on public.research_project_experiments(project_id, linked_at desc);
 
 alter table public.research_project_experiments enable row level security;
+revoke all on table public.research_project_experiments from public, anon, authenticated;
+grant select, insert, update, delete on table public.research_project_experiments to authenticated;
 
 drop policy if exists "Project collaborators can view linked experiments" on public.research_project_experiments;
 create policy "Project collaborators can view linked experiments"
