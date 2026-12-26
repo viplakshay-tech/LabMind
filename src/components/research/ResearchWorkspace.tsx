@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -427,6 +428,10 @@ export default function ResearchWorkspace() {
                         Updated {new Date(project.updatedAt).toLocaleDateString()}
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        <Link href={"/research/" + encodeURIComponent(project.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/5">
+                          Open record
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
                         {isArchived ? (
                           <button type="button" onClick={() => updateStatus(project.id, "active")} className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-cyan-400/30">
                             Reopen
@@ -443,7 +448,7 @@ export default function ResearchWorkspace() {
                         )}
                         {!isPaused && !isArchived && !isAtEnd && (
                           <button type="button" onClick={() => advanceStage(project.id)} className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-200">
-                            Complete stage
+                            Advance stage
                             <ChevronRight className="h-3.5 w-3.5" />
                           </button>
                         )}
