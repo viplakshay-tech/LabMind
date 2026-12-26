@@ -81,11 +81,20 @@ async function getExistingAuthorMap(
 
   assertNoError(result.error, "Unable to preserve existing research record authorship");
 
+  type AuthorRow = {
+    id: string;
+    created_by?: string | null;
+    linked_by?: string | null;
+  };
+  const rows = (result.data ?? []) as unknown as AuthorRow[];
+
   return new Map(
-    (result.data ?? []).map((row) => [
-      String(row.id),
-      String(row[authorColumn] ?? ""),
-    ]),
+    rows.map(
+      (row): [string, string] => [
+        row.id,
+        String(row[authorColumn] ?? ""),
+      ],
+    ),
   );
 }
 
