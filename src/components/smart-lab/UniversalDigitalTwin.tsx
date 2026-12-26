@@ -348,8 +348,12 @@ export default function UniversalDigitalTwin({
 
   useEffect(() => {
     setPlaying(false);
-    setFrameIndex(frames.length > 0 ? frames.length - 1 : 0);
-  }, [experiment.id, simulationHistory.length]);
+    setFrameIndex(
+      simulationHistory.length > 0 && frames.length > 0
+        ? frames.length - 1
+        : 0,
+    );
+  }, [experiment.id, frames.length, simulationHistory.length]);
 
   const step = (direction: number) => {
     setFrameIndex((current) => {
