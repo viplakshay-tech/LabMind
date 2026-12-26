@@ -427,7 +427,7 @@ export default function UniversalLabWorkspace({
     setTutorInput("");
 
     const userMessage: TutorMessage = {
-      id: `${Date.now()}-user`,
+      id: `${crypto.randomUUID()}-user`,
       role: "user",
       content: message,
     };
@@ -505,7 +505,7 @@ export default function UniversalLabWorkspace({
       setTutorMessages((current) => [
         ...current,
         {
-          id: `${Date.now()}-assistant`,
+          id: `${crypto.randomUUID()}-assistant`,
           role: "assistant",
           content: answer,
         },
@@ -519,7 +519,7 @@ export default function UniversalLabWorkspace({
       setTutorMessages((current) => [
         ...current,
         {
-          id: `${Date.now()}-assistant-error`,
+          id: `${crypto.randomUUID()}-assistant-error`,
           role: "assistant",
           content: `Tutor error: ${message}`,
         },
