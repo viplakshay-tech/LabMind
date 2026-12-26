@@ -86,7 +86,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     evidenceRationale: "",
     sourceCitationIds: [] as string[],
   });
-  const [gapReviewNotes, setGapReviewNotes] = useState<Record<string, string>>({});
+  const [gapReviewNotes, setGapReviewNotes] = useState<Record<string, string>>({});\n  const [experimentImportMessage, setExperimentImportMessage] = useState("");
   const [methodDraft, setMethodDraft] = useState({
     title: "",
     approach: "",
@@ -389,6 +389,70 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
           : methodology,
       ),
     }));
+  }
+
+  function importExperimentRunHistory(link: ResearchExperimentLink) {
+    try {
+      const stored = window.localStorage.getItem(
+        `labmind.twin-runs.v1:${link.experimentId}`,
+      );
+      if (!stored) {
+        setExperimentImportMessage("No saved run history exists for this experiment in this browser.");
+        return;
+      }
+
+      const parsed: unknown = JSON.parse(stored);
+      const snapshots = Array.isArray(parsed)
+        ? parsed.filter(isExperimentRunSnapshot)
+        : [];
+
+      if (snapshots.length === 0) {
+        setExperimentImportMessage("No valid experiment run snapshots were found.");
+        return;
+      }
+
+      const currentProject = projects.find((item) => item.id === projectId);
+      const existingIds = new Set(
+        (currentProject?.evidence ?? [])
+          .map((record) => record.payload?.snapshotId)
+          .filter((value): value is string => typeof value === "string"),
+      );
+      const additions: ResearchEvidenceRecord[] = snapshots
+        .filter((snapshot) => !existingIds.has(snapshot.id))
+        .map((snapshot) => ({
+          id: window.crypto.randomUUID(),
+          label: `${link.title} · Run ${snapshot.runNumber}`,
+          kind: snapshot.classification === "calculated" ? "calculated" : "estimated",
+          sourceDescription:
+            `Imported from the LabMind workspace for ${link.title}. ${snapshot.caveat}`,
+          createdAt: snapshot.recordedAt,
+          validated: false,
+          methodVersion: "workspace-calculation-template",
+          payload: {
+            snapshotId: snapshot.id,
+            experimentId: link.experimentId,
+            runNumber: snapshot.runNumber,
+            parameters: snapshot.parameters,
+            outputs: snapshot.outputs,
+            classification: snapshot.classification,
+          },
+        }));
+
+      if (additions.length === 0) {
+        setExperimentImportMessage("All saved runs from this experiment are already in the evidence register.");
+        return;
+      }
+
+      updateCurrent((current) => ({
+        ...current,
+        evidence: [...current.evidence, ...additions],
+      }));
+      setExperimentImportMessage(
+        `Imported ${additions.length} run record${additions.length === 1 ? "" : "s"}. They remain unreviewed evidence.`,
+      );
+    } catch {
+      setExperimentImportMessage("The saved experiment history could not be imported.");
+    }
   }
 
   function advanceStage() {
@@ -885,6 +949,9 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                         Open experiment
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
+                      <button type="button" onClick={() => importExperimentRunHistory(experiment)} className="rounded-lg border border-violet-400/20 px-3 py-2 text-xs text-violet-200 hover:bg-violet-400/5">
+                        Import saved runs
+                      </button>
                       <button type="button" onClick={() => updateCurrent((current) => ({
                         ...current,
                         linkedExperiments: current.linkedExperiments.filter((item) => item.id !== experiment.id),
@@ -896,8 +963,13 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                 ))}
               </div>
             )}
+            {experimentImportMessage && (
+              <p role="status" className="mt-4 rounded-xl border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs text-cyan-100/80">
+                {experimentImportMessage}
+              </p>
+            )}
             <p className="mt-5 border-t border-slate-800 pt-4 text-[10px] leading-5 text-slate-600">
-              Linking records the experiment reference. Run data is still stored in the local experiment history and is not automatically copied into the research evidence register.
+              Import copies saved inputs and outputs into the project evidence register. Imported runs are not measurements, remain unreviewed, and retain their calculated or estimated classification.
             </p>
           </section>
         )}
@@ -1035,6 +1107,37 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
         </div>
       </div>
     </main>
+  );
+}
+
+
+function isExperimentRunSnapshot(
+  value: unknown,
+): value is ExperimentRunSnapshot {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<ExperimentRunSnapshot>;
+
+  return (
+    typeof candidate.id === "string" &&
+    typeof candidate.runNumber === "number" &&
+    Number.isFinite(candidate.runNumber) &&
+    typeof candidate.recordedAt === "string" &&
+    Boolean(candidate.parameters) &&
+    typeof candidate.parameters === "object" &&
+    !Array.isArray(candidate.parameters) &&
+    Object.values(candidate.parameters).every(
+      (parameter) => typeof parameter === "number" && Number.isFinite(parameter),
+    ) &&
+    Array.isArray(candidate.outputs) &&
+    candidate.outputs.every(
+      (output) =>
+        Boolean(output) &&
+        typeof output.label === "string" &&
+        typeof output.value === "string",
+    ) &&
+    (candidate.classification === "calculated" ||
+      candidate.classification === "estimated") &&
+    typeof candidate.caveat === "string"
   );
 }
 
