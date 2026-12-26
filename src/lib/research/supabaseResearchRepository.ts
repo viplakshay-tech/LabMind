@@ -135,6 +135,36 @@ async function saveRowsPreservingAuthor(
   }
 }
 
+type ExistingDatasetStorage = {
+  storage_bucket: string | null;
+  storage_path: string | null;
+  media_type: string | null;
+  size_bytes: number | null;
+};
+
+async function getExistingDatasetStorageMap(
+  projectId: string,
+): Promise<Map<string, ExistingDatasetStorage>> {
+  const result = await supabase
+    .from("research_datasets")
+    .select("id, storage_bucket, storage_path, media_type, size_bytes")
+    .eq("project_id", projectId);
+
+  assertNoError(result.error, "Unable to preserve existing dataset storage metadata");
+
+  return new Map(
+    (result.data ?? []).map((row) => [
+      row.id,
+      {
+        storage_bucket: row.storage_bucket,
+        storage_path: row.storage_path,
+        media_type: row.media_type,
+        size_bytes: row.size_bytes,
+      },
+    ]),
+  );
+}
+
 async function requireCurrentUser() {
   const { data, error } = await supabase.auth.getUser();
   assertNoError(error, "Unable to verify the signed-in account");
@@ -194,8 +224,13 @@ export async function saveResearchProjectToInstitution(
     const projectWrite = await supabase
       .from("research_projects")
       .update(projectFields)
-      .eq("id", project.id);
+      .eq("id", project.id)
+      .select("id")
+      .maybeSingle();
     assertNoError(projectWrite.error, "Unable to update research project");
+    if (!projectWrite.data) {
+      throw new Error("The signed-in user cannot edit this research project.");
+    }
   } else {
     const projectWrite = await supabase.from("research_projects").insert({
       ...projectFields,
@@ -213,12 +248,14 @@ export async function saveResearchProjectToInstitution(
     evidenceCreators,
     gapCreators,
     methodologyCreators,
+    datasetStorage,
   ] = await Promise.all([
     getExistingAuthorMap("research_citations", project.id, "created_by"),
     getExistingAuthorMap("research_datasets", project.id, "created_by"),
     getExistingAuthorMap("research_evidence", project.id, "created_by"),
     getExistingAuthorMap("research_gap_candidates", project.id, "created_by"),
     getExistingAuthorMap("research_methodologies", project.id, "created_by"),
+    getExistingDatasetStorageMap(project.id),
   ]);
 
   const citationRows = project.citations.map((citation) => {
@@ -260,10 +297,10 @@ export async function saveResearchProjectToInstitution(
       project_id: project.id,
       name: dataset.name,
       source_description: dataset.source,
-      storage_bucket: null,
-      storage_path: null,
-      media_type: null,
-      size_bytes: null,
+      storage_bucket: datasetStorage.get(dataset.id)?.storage_bucket ?? null,
+      storage_path: datasetStorage.get(dataset.id)?.storage_path ?? null,
+      media_type: datasetStorage.get(dataset.id)?.media_type ?? null,
+      size_bytes: datasetStorage.get(dataset.id)?.size_bytes ?? null,
       checksum_sha256: dataset.checksum ?? null,
       license: dataset.license ?? null,
       collected_at: dataset.collectedAt ?? null,
