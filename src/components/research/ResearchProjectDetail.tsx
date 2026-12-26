@@ -1068,6 +1068,21 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                         <span>Recorded {new Date(record.createdAt).toLocaleString()}</span>
                         {record.methodVersion && <span>Method: {record.methodVersion}</span>}
                       </div>
+                      {record.payload?.snapshotId && (
+                        <details className="mt-3 rounded-xl border border-slate-800 bg-black/20 p-3">
+                          <summary className="cursor-pointer text-[10px] font-mono uppercase tracking-wider text-cyan-300">
+                            View captured run inputs and outputs
+                          </summary>
+                          <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-5 text-slate-400">
+                            {JSON.stringify({
+                              runNumber: record.payload.runNumber,
+                              experimentId: record.payload.experimentId,
+                              parameters: record.payload.parameters,
+                              outputs: record.payload.outputs,
+                            }, null, 2)}
+                          </pre>
+                        </details>
+                      )}
                       {record.reviewNotes && <p className="mt-3 text-xs leading-5 text-emerald-200/70">Researcher review note: {record.reviewNotes}</p>}
                       {record.reviewedAt && <p className="mt-1 text-[10px] text-slate-600">Reviewed {new Date(record.reviewedAt).toLocaleString()}</p>}
                       {!record.reviewed && (
