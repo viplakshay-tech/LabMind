@@ -34,23 +34,27 @@ export default function AttachExperimentToResearch({
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const loaded = parsed
-            .filter(isResearchProject)
-            .map(normalizeResearchProject);
-          setProjects(loaded);
-          setSelectedProjectId(loaded[0]?.id ?? "");
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            const loaded = parsed
+              .filter(isResearchProject)
+              .map(normalizeResearchProject);
+            setProjects(loaded);
+            setSelectedProjectId(loaded[0]?.id ?? "");
+          }
         }
+      } catch {
+        setMessage("Research projects could not be read from browser storage.");
+      } finally {
+        setHydrated(true);
       }
-    } catch {
-      setMessage("Research projects could not be read from browser storage.");
-    } finally {
-      setHydrated(true);
-    }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   const alreadyLinkedProjects = projects.filter((project) =>
