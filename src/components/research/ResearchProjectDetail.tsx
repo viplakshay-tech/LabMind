@@ -24,6 +24,7 @@ import {
   getEvidenceTrustLabel,
   getResearchProgress,
   isResearchProject,
+  normalizeResearchProject,
   RESEARCH_STAGES,
   type ResearchCitation,
   type ResearchDatasetProvenance,
@@ -77,7 +78,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) setProjects(parsed.filter(isResearchProject));
+        if (Array.isArray(parsed)) setProjects(parsed.filter(isResearchProject).map(normalizeResearchProject));
       }
     } catch {
       setStorageWarning("Research drafts could not be loaded from browser storage.");
