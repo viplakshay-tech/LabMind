@@ -1656,7 +1656,7 @@ function CircuitTemporalReplay() {
   const activeSnapshot = activeIndex >= 0 ? history[activeIndex] : null;
 
   useEffect(() => {
-    if (!playing) return undefined;
+    if (!playing || selectedHistoryIndex === null) return undefined;
 
     const timer = window.setTimeout(() => {
       const nextIndex = selectedHistoryIndex === null
@@ -1673,10 +1673,6 @@ function CircuitTemporalReplay() {
 
     return () => window.clearTimeout(timer);
   }, [playing, selectedHistoryIndex, latestIndex, selectHistoryFrame]);
-
-  useEffect(() => {
-    if (selectedHistoryIndex === null) setPlaying(false);
-  }, [selectedHistoryIndex]);
 
   function play() {
     if (history.length === 0) return;
