@@ -30,12 +30,14 @@ import {
   type ResearchDatasetProvenance,
   type ResearchEvidenceKind,
   type ResearchEvidenceRecord,
+  type ResearchGapStatus,
+  type ResearchMethodologyRecord,
   type ResearchProject,
 } from "@/lib/research/researchTypes";
 
 const STORAGE_KEY = "labmind.research-projects.v1";
 
-type TabId = "overview" | "literature" | "datasets" | "evidence";
+type TabId = "overview" | "literature" | "gaps" | "methodology" | "datasets" | "evidence";
 
 const EVIDENCE_KINDS: ResearchEvidenceKind[] = [
   "observed",
@@ -72,6 +74,23 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     methodVersion: "",
   });
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [gapDraft, setGapDraft] = useState({
+    title: "",
+    description: "",
+    evidenceRationale: "",
+    sourceCitationIds: [] as string[],
+  });
+  const [gapReviewNotes, setGapReviewNotes] = useState<Record<string, string>>({});
+  const [methodDraft, setMethodDraft] = useState({
+    title: "",
+    approach: "",
+    variables: "",
+    controls: "",
+    procedure: "",
+    assumptions: "",
+    limitations: "",
+    version: "v1",
+  });
 
   useEffect(() => {
     try {
@@ -226,6 +245,105 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     setReviewNotes((current) => ({ ...current, [evidenceId]: "" }));
   }
 
+  function addGapCandidate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!gapDraft.title.trim() || !gapDraft.description.trim()) return;
+
+    const candidate = {
+      id: window.crypto.randomUUID(),
+      title: gapDraft.title.trim(),
+      description: gapDraft.description.trim(),
+      evidenceRationale: gapDraft.evidenceRationale.trim(),
+      sourceCitationIds: gapDraft.sourceCitationIds,
+      origin: "researcher-authored" as const,
+      status: "candidate" as const,
+      createdAt: new Date().toISOString(),
+    };
+
+    updateCurrent((current) => ({
+      ...current,
+      gapCandidates: [...current.gapCandidates, candidate],
+    }));
+    setGapDraft({
+      title: "",
+      description: "",
+      evidenceRationale: "",
+      sourceCitationIds: [],
+    });
+  }
+
+  function reviewGapCandidate(
+    candidateId: string,
+    status: ResearchGapStatus,
+  ) {
+    const note = (gapReviewNotes[candidateId] ?? "").trim();
+    if ((status === "reviewed" || status === "rejected") && !note) return;
+
+    const now = new Date().toISOString();
+    updateCurrent((current) => ({
+      ...current,
+      gapCandidates: current.gapCandidates.map((candidate) =>
+        candidate.id === candidateId
+          ? {
+              ...candidate,
+              status,
+              reviewNotes: note || candidate.reviewNotes,
+              reviewedAt: status === "under-review" ? candidate.reviewedAt : now,
+            }
+          : candidate,
+      ),
+    }));
+    setGapReviewNotes((current) => ({ ...current, [candidateId]: "" }));
+  }
+
+  function addMethodology(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!methodDraft.title.trim() || !methodDraft.approach.trim()) return;
+
+    const now = new Date().toISOString();
+    const methodology: ResearchMethodologyRecord = {
+      id: window.crypto.randomUUID(),
+      title: methodDraft.title.trim(),
+      approach: methodDraft.approach.trim(),
+      variables: methodDraft.variables.trim(),
+      controls: methodDraft.controls.trim(),
+      procedure: methodDraft.procedure.trim(),
+      assumptions: methodDraft.assumptions.trim(),
+      limitations: methodDraft.limitations.trim(),
+      version: methodDraft.version.trim() || "v1",
+      status: "draft",
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    updateCurrent((current) => ({
+      ...current,
+      methodologies: [...current.methodologies, methodology],
+    }));
+    setMethodDraft({
+      title: "",
+      approach: "",
+      variables: "",
+      controls: "",
+      procedure: "",
+      assumptions: "",
+      limitations: "",
+      version: "v1",
+    });
+  }
+
+  function markMethodologyReviewed(methodologyId: string) {
+    const now = new Date().toISOString();
+    updateCurrent((current) => ({
+      ...current,
+      methodologies: current.methodologies.map((methodology) =>
+        methodology.id === methodologyId
+          ? { ...methodology, status: "reviewed", updatedAt: now }
+          : methodology,
+      ),
+    }));
+  }
+
   function advanceStage() {
     updateCurrent((current) => advanceResearchProject(current, new Date().toISOString()));
   }
@@ -267,6 +385,8 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
   const tabs: Array<{ id: TabId; label: string; count?: number; icon: typeof BookOpen }> = [
     { id: "overview", label: "Overview", icon: Target },
     { id: "literature", label: "Literature", count: project.citations.length, icon: BookOpen },
+    { id: "gaps", label: "Gap candidates", count: project.gapCandidates.length, icon: Target },
+    { id: "methodology", label: "Methodology", count: project.methodologies.length, icon: FlaskConical },
     { id: "datasets", label: "Datasets", count: project.datasets.length, icon: Database },
     { id: "evidence", label: "Evidence", count: project.evidence.length, icon: FileCheck2 },
   ];
@@ -445,6 +565,194 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                   <input type="url" value={citationDraft.url} onChange={(event) => setCitationDraft({ ...citationDraft, url: event.target.value })} className="field-control" placeholder="https://..." />
                 </Field>
                 <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Add unverified reference</button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {tab === "gaps" && (
+          <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Research-gap candidates" subtitle="Candidate statements are hypotheses about the literature, not verified discoveries. Retain the sources and rationale used to formulate each one." />
+              {project.gapCandidates.length === 0 ? (
+                <EmptyState icon={Target} title="No gap candidates yet" text="Review the literature first, then record a specific and testable candidate gap with supporting rationale." />
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {project.gapCandidates.map((candidate) => {
+                    const linkedSources = project.citations.filter((citation) =>
+                      candidate.sourceCitationIds.includes(citation.id),
+                    );
+                    return (
+                      <article key={candidate.id} className="rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-semibold text-white">{candidate.title}</h3>
+                            <p className="mt-2 text-sm leading-6 text-slate-300">{candidate.description}</p>
+                          </div>
+                          <span className={"rounded-full border px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider " + (candidate.status === "reviewed" ? "border-emerald-400/20 text-emerald-300" : candidate.status === "rejected" ? "border-rose-400/20 text-rose-300" : "border-amber-400/20 text-amber-300")}>
+                            {candidate.status}
+                          </span>
+                        </div>
+                        {candidate.evidenceRationale && (
+                          <div className="mt-3 rounded-xl border border-slate-800 bg-black/20 p-3">
+                            <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Evidence rationale</div>
+                            <p className="mt-1 text-xs leading-5 text-slate-400">{candidate.evidenceRationale}</p>
+                          </div>
+                        )}
+                        <div className="mt-3">
+                          <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Linked literature · {linkedSources.length}</div>
+                          {linkedSources.length > 0 ? (
+                            <ul className="mt-2 space-y-1">
+                              {linkedSources.map((citation) => (
+                                <li key={citation.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                                  <BookOpen className="h-3 w-3 text-cyan-300" />
+                                  {citation.title}
+                                  <span className={citation.verification === "researcher-verified" ? "text-emerald-300" : "text-amber-300"}>
+                                    {citation.verification}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="mt-1 text-xs text-amber-300">No citations linked to this candidate.</p>
+                          )}
+                        </div>
+                        {candidate.reviewNotes && <p className="mt-3 text-xs leading-5 text-emerald-200/70">Review note: {candidate.reviewNotes}</p>}
+                        {candidate.status !== "reviewed" && candidate.status !== "rejected" && (
+                          <div className="mt-4 border-t border-slate-800 pt-3">
+                            <label className="block">
+                              <span className="mb-2 block text-[9px] font-mono uppercase tracking-wider text-slate-500">Researcher review notes</span>
+                              <textarea rows={2} value={gapReviewNotes[candidate.id] ?? ""} onChange={(event) => setGapReviewNotes((current) => ({ ...current, [candidate.id]: event.target.value }))} className="field-control resize-y" placeholder="Compare sources, note contradictions, scope, and limitations..." />
+                            </label>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {candidate.status === "candidate" && (
+                                <button type="button" onClick={() => reviewGapCandidate(candidate.id, "under-review")} className="rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200">Start review</button>
+                              )}
+                              <button type="button" disabled={!(gapReviewNotes[candidate.id] ?? "").trim()} onClick={() => reviewGapCandidate(candidate.id, "reviewed")} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 disabled:opacity-40">Record review</button>
+                              <button type="button" disabled={!(gapReviewNotes[candidate.id] ?? "").trim()} onClick={() => reviewGapCandidate(candidate.id, "rejected")} className="rounded-lg border border-rose-400/20 px-3 py-2 text-xs text-rose-300 disabled:opacity-40">Reject candidate</button>
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Record a gap candidate" subtitle="Write the gap in your own words. Link the references that informed it." />
+              <form onSubmit={addGapCandidate} className="mt-4 space-y-3">
+                <Field label="Candidate title">
+                  <input required value={gapDraft.title} onChange={(event) => setGapDraft({ ...gapDraft, title: event.target.value })} className="field-control" placeholder="A concise gap statement" />
+                </Field>
+                <Field label="Proposed research gap">
+                  <textarea required rows={4} value={gapDraft.description} onChange={(event) => setGapDraft({ ...gapDraft, description: event.target.value })} className="field-control resize-y" placeholder="What appears underexplored, unresolved, or insufficiently tested?" />
+                </Field>
+                <Field label="Evidence rationale">
+                  <textarea rows={3} value={gapDraft.evidenceRationale} onChange={(event) => setGapDraft({ ...gapDraft, evidenceRationale: event.target.value })} className="field-control resize-y" placeholder="What did the reviewed sources show? Note disagreements and limitations." />
+                </Field>
+                <div>
+                  <div className="mb-2 text-[9px] font-mono uppercase tracking-wider text-slate-500">Related sources</div>
+                  {project.citations.length === 0 ? (
+                    <p className="rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs text-amber-200/80">Add references in Literature before linking evidence to a gap candidate.</p>
+                  ) : (
+                    <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+                      {project.citations.map((citation) => (
+                        <label key={citation.id} className="flex cursor-pointer items-start gap-2 text-xs text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={gapDraft.sourceCitationIds.includes(citation.id)}
+                            onChange={(event) => setGapDraft((current) => ({
+                              ...current,
+                              sourceCitationIds: event.target.checked
+                                ? [...current.sourceCitationIds, citation.id]
+                                : current.sourceCitationIds.filter((id) => id !== citation.id),
+                            }))}
+                            className="mt-0.5 accent-cyan-300"
+                          />
+                          <span>{citation.title}<span className="mt-0.5 block text-[9px] text-slate-500">{citation.verification}</span></span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Save candidate gap</button>
+              </form>
+              <p className="mt-3 text-[10px] leading-5 text-slate-600">A candidate is not an established research gap until the researcher evaluates adequate literature coverage and competing explanations.</p>
+            </div>
+          </section>
+        )}
+
+        {tab === "methodology" && (
+          <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Methodology and experiment design" subtitle="Keep the approach, variables, controls, procedure, assumptions, and limitations in a versioned project record." />
+              {project.methodologies.length === 0 ? (
+                <EmptyState icon={FlaskConical} title="No methodology records" text="Document the research approach and experiment design once the research question is defined." />
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {project.methodologies.map((methodology) => (
+                    <article key={methodology.id} className="rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-semibold text-white">{methodology.title}</h3>
+                          <p className="mt-1 text-[10px] font-mono text-slate-500">{methodology.version} · {new Date(methodology.updatedAt).toLocaleString()}</p>
+                        </div>
+                        <span className={"rounded-full border px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider " + (methodology.status === "reviewed" ? "border-emerald-400/20 text-emerald-300" : "border-amber-400/20 text-amber-300")}>{methodology.status}</span>
+                      </div>
+                      <p className="mt-3 text-sm leading-6 text-slate-300">{methodology.approach}</p>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {[
+                          ["Variables", methodology.variables],
+                          ["Controls", methodology.controls],
+                          ["Procedure", methodology.procedure],
+                          ["Assumptions", methodology.assumptions],
+                          ["Limitations", methodology.limitations],
+                        ].filter(([, value]) => value).map(([label, value]) => (
+                          <div key={label} className="rounded-xl border border-slate-800 bg-black/20 p-3">
+                            <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">{label}</div>
+                            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-slate-400">{value}</p>
+                          </div>
+                        ))}
+                      </div>
+                      {methodology.status === "draft" && (
+                        <button type="button" onClick={() => markMethodologyReviewed(methodology.id)} className="mt-4 rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300">Mark methodology reviewed</button>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
+              <SectionHeading title="Add methodology version" subtitle="Record the planned method and its reproducibility constraints." />
+              <form onSubmit={addMethodology} className="mt-4 space-y-3">
+                <Field label="Methodology title">
+                  <input required value={methodDraft.title} onChange={(event) => setMethodDraft({ ...methodDraft, title: event.target.value })} className="field-control" placeholder="e.g. Controlled comparative study" />
+                </Field>
+                <Field label="Approach">
+                  <textarea required rows={3} value={methodDraft.approach} onChange={(event) => setMethodDraft({ ...methodDraft, approach: event.target.value })} className="field-control resize-y" placeholder="Describe the research design and why it fits the question." />
+                </Field>
+                <Field label="Variables">
+                  <textarea rows={2} value={methodDraft.variables} onChange={(event) => setMethodDraft({ ...methodDraft, variables: event.target.value })} className="field-control resize-y" placeholder="Independent, dependent, and measured variables..." />
+                </Field>
+                <Field label="Controls">
+                  <textarea rows={2} value={methodDraft.controls} onChange={(event) => setMethodDraft({ ...methodDraft, controls: event.target.value })} className="field-control resize-y" placeholder="Control groups, calibration, confounders..." />
+                </Field>
+                <Field label="Procedure">
+                  <textarea rows={3} value={methodDraft.procedure} onChange={(event) => setMethodDraft({ ...methodDraft, procedure: event.target.value })} className="field-control resize-y" placeholder="Step-by-step reproducible procedure..." />
+                </Field>
+                <Field label="Assumptions">
+                  <textarea rows={2} value={methodDraft.assumptions} onChange={(event) => setMethodDraft({ ...methodDraft, assumptions: event.target.value })} className="field-control resize-y" />
+                </Field>
+                <Field label="Limitations">
+                  <textarea rows={2} value={methodDraft.limitations} onChange={(event) => setMethodDraft({ ...methodDraft, limitations: event.target.value })} className="field-control resize-y" />
+                </Field>
+                <Field label="Version">
+                  <input value={methodDraft.version} onChange={(event) => setMethodDraft({ ...methodDraft, version: event.target.value })} className="field-control" placeholder="v1" />
+                </Field>
+                <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Save methodology draft</button>
               </form>
             </div>
           </section>
