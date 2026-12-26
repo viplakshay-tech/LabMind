@@ -146,19 +146,17 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     event.preventDefault();
     if (!datasetDraft.name.trim() || !datasetDraft.source.trim()) return;
 
-    const units = Object.fromEntries(
-      datasetDraft.units
-        .split(";")
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-        .map((entry) => {
-          const separator = entry.indexOf(":");
-          return separator < 0
-            ? [entry, "unspecified"]
-            : [entry.slice(0, separator).trim(), entry.slice(separator + 1).trim()];
-        })
-        .filter(([key]) => key),
-    );
+    const units: Record<string, string> = {};
+    datasetDraft.units
+      .split(";")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .forEach((entry) => {
+        const separator = entry.indexOf(":");
+        const key = (separator < 0 ? entry : entry.slice(0, separator)).trim();
+        const unit = separator < 0 ? "unspecified" : entry.slice(separator + 1).trim();
+        if (key) units[key] = unit || "unspecified";
+      });
 
     const dataset: ResearchDatasetProvenance = {
       id: window.crypto.randomUUID(),
