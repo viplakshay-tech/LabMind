@@ -10,7 +10,7 @@ A project advances through Idea, Literature Review, Gap Exploration, Research Qu
 
 Stage transitions are explicit researcher actions. A transition does not automatically certify that its exit criteria have been met.
 
-The current project workspace includes a literature register with source verification, method/findings/limitations notes, explicit inclusion/exclusion screening, and a written screening rationale. Candidate research gaps link back to the sources used to formulate them. Candidate gaps remain provisional until a researcher documents a review outcome. Methodology records capture approach, variables, controls, procedure, assumptions, limitations, and version. Experiments can be linked to a research project from their Smart Lab workspace. Saved local calculation-run snapshots can be imported deliberately into the evidence register, retaining input/output payloads and calculated-versus-estimated provenance.
+The current project workspace includes a literature register with source verification, method/findings/limitations notes, explicit inclusion/exclusion screening, and a written screening rationale. Candidate research gaps link back to the sources used to formulate them. Candidate gaps remain provisional until a researcher documents a review outcome. The AI-assisted gap workflow accepts only references the project marks researcher-verified and included; returned source IDs are validated against the supplied whitelist, and candidates are saved only after a researcher chooses to retain them. Methodology records capture approach, variables, controls, procedure, assumptions, limitations, and version. Experiments can be linked to a research project from their Smart Lab workspace. Saved local calculation-run snapshots can be imported deliberately into the evidence register, retaining input/output payloads and calculated-versus-estimated provenance.
 
 ## Evidence provenance
 
@@ -43,13 +43,13 @@ Other catalogue experiments continue to use separately labelled procedural 3D pr
 
 The initial Research Workspace stores drafts in browser local storage. The core circuit state timeline and non-core experiment calculation-run history are also stored locally per experiment. These are working local prototypes, not multi-user persistence.
 
-The Supabase migrations in the migrations directory introduce institution membership, project collaboration roles, citations and literature screening, dataset provenance, evidence provenance, candidate research gaps, methodology records, research-to-experiment links, and row-level security. They are schema artifacts and have not been applied to a Supabase project. The application is not yet wired to these tables.
+The Supabase migrations in the migrations directory introduce institution membership, project collaboration roles, citations and literature screening, dataset provenance, evidence provenance, candidate research gaps, methodology records, research-to-experiment links, and row-level security. They are schema artifacts and have not been applied to a Supabase project. The Research Workspace now has Supabase Auth and explicit authenticated backup/restore of project records to institution-scoped tables. It does not yet offer automatic sync or conflict resolution, and the integration has not been tested against a verified LabMind development project.
 
 ## Deployment sequence
 
 1. Establish user authentication and institution membership.
 2. Apply and test the institution/research migration in a non-production Supabase project.
-3. Connect the Research Workspace to authenticated project APIs.
+3. Test the explicit authenticated project backup/restore flow against the development project, then plan automatic sync and conflict resolution.
 4. Add private dataset-object storage and checksum verification.
 5. Add citation discovery with explicit source verification.
 6. Add structured literature review, gap exploration, methodology, and protocol records.
