@@ -167,6 +167,16 @@ export interface ResearchEvidenceRecord {
   payload?: Record<string, unknown>;
 }
 
+export interface ResearchExperimentLink {
+  id: string;
+  experimentId: string;
+  title: string;
+  department: string;
+  subject: string;
+  engineType: string;
+  linkedAt: string;
+}
+
 export interface ResearchProject {
   id: string;
   title: string;
@@ -184,6 +194,7 @@ export interface ResearchProject {
   evidence: ResearchEvidenceRecord[];
   gapCandidates: ResearchGapCandidate[];
   methodologies: ResearchMethodologyRecord[];
+  linkedExperiments: ResearchExperimentLink[];
   tags: string[];
 }
 
@@ -219,6 +230,7 @@ export function createResearchProject(
     evidence: [],
     gapCandidates: [],
     methodologies: [],
+    linkedExperiments: [],
     tags: (input.tags ?? []).map((tag) => tag.trim()).filter(Boolean),
   };
 }
@@ -306,6 +318,9 @@ export function normalizeResearchProject(
       : [],
     methodologies: Array.isArray(legacy.methodologies)
       ? legacy.methodologies
+      : [],
+    linkedExperiments: Array.isArray(legacy.linkedExperiments)
+      ? legacy.linkedExperiments
       : [],
   };
 }
