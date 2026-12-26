@@ -290,10 +290,23 @@ create policy "Members can view institution memberships" on public.institution_m
 for select using (user_id = auth.uid() or public.is_institution_admin(institution_id));
 drop policy if exists "Institution admins can add memberships" on public.institution_memberships;
 create policy "Institution admins can add memberships" on public.institution_memberships
-for insert with check (public.is_institution_admin(institution_id));
+for insert with check (
+  public.is_institution_admin(institution_id)
+  and (
+    role not in ('owner', 'institution_admin')
+    or public.is_institution_owner(institution_id)
+  )
+);
 drop policy if exists "Institution admins can update memberships" on public.institution_memberships;
 create policy "Institution admins can update memberships" on public.institution_memberships
-for update using (public.is_institution_admin(institution_id)) with check (public.is_institution_admin(institution_id));
+for update using (public.is_institution_admin(institution_id))
+with check (
+  public.is_institution_admin(institution_id)
+  and (
+    role not in ('owner', 'institution_admin')
+    or public.is_institution_owner(institution_id)
+  )
+);
 drop policy if exists "Institution admins can remove memberships" on public.institution_memberships;
 create policy "Institution admins can remove memberships" on public.institution_memberships
 for delete using (public.is_institution_admin(institution_id));
@@ -318,8 +331,17 @@ drop policy if exists "Project editors can add project members" on public.resear
 create policy "Project editors can add project members" on public.research_project_members
 for insert with check (
   added_by = auth.uid()
-  and public.can_edit_research_project(project_id)
   and public.is_active_project_institution_member(project_id, user_id)
+  and (
+    (
+      role in ('viewer', 'reviewer')
+      and public.can_edit_research_project(project_id)
+    )
+    or (
+      role in ('owner', 'editor')
+      and public.can_manage_research_project(project_id)
+    )
+  )
 );
 drop policy if exists "Project owners can update project members" on public.research_project_members;
 create policy "Project owners can update project members" on public.research_project_members
