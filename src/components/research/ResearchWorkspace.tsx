@@ -61,21 +61,24 @@ export default function ResearchWorkspace() {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setProjects(parsed.filter(isResearchProject).map(normalizeResearchProject));
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            setProjects(parsed.filter(isResearchProject).map(normalizeResearchProject));
+          }
         }
+      } catch {
+        setStorageWarning("Local drafts could not be read in this browser.");
+      } finally {
+        setHydrated(true);
       }
-    } catch {
-      setStorageWarning("Local drafts could not be read in this browser.");
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
+    }, 0);
 
+    return () => window.clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!hydrated) return;
 
