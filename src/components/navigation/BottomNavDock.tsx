@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   FlaskConical,
   LayoutDashboard,
   Sparkles,
@@ -22,6 +23,12 @@ const navigation = [
     shortLabel: "Labs",
     href: "/experiments",
     icon: FlaskConical,
+  },
+  {
+    label: "Research",
+    shortLabel: "Research",
+    href: "/research",
+    icon: BookOpen,
   },
   {
     label: "Smart Lab",
@@ -48,7 +55,7 @@ export default function BottomNavDock() {
 
   return (
     <nav className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border border-slate-700/40 bg-void-lowest/95 p-2 shadow-2xl backdrop-blur-xl lg:hidden">
-      <div className="grid grid-cols-5 gap-1">
+      <div className="grid grid-cols-6 gap-1">
         {navigation.map((item) => {
           const Icon = item.icon;
 
