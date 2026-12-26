@@ -14,6 +14,8 @@ import {
   FileText,
   FlaskConical,
   Link2,
+  LoaderCircle,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Target,
@@ -41,6 +43,18 @@ import {
 } from "@/lib/research/researchTypes";
 
 const STORAGE_KEY = "labmind.research-projects.v1";
+
+type LiteratureDiscoveryResult = {
+  doi?: string;
+  title: string;
+  authors: string[];
+  year?: number;
+  journal?: string;
+  publisher?: string;
+  type?: string;
+  sourceUrl?: string;
+  abstract?: string;
+};
 
 type TabId = "overview" | "literature" | "gaps" | "methodology" | "experiments" | "datasets" | "evidence";
 
@@ -71,6 +85,11 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     relevanceNotes: "",
   });
   const [citationScreeningNotes, setCitationScreeningNotes] = useState<Record<string, string>>({});
+  const [literatureQuery, setLiteratureQuery] = useState("");
+  const [literatureResults, setLiteratureResults] = useState<LiteratureDiscoveryResult[]>([]);
+  const [literatureSearchStatus, setLiteratureSearchStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [literatureSearchError, setLiteratureSearchError] = useState("");
+  const [literatureActionMessage, setLiteratureActionMessage] = useState("");
   const [datasetDraft, setDatasetDraft] = useState({
     name: "",
     source: "",
@@ -178,6 +197,75 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       limitations: "",
       relevanceNotes: "",
     });
+  }
+
+  async function searchLiterature(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = literatureQuery.trim();
+    if (query.length < 3) {
+      setLiteratureSearchError("Enter at least three characters.");
+      setLiteratureSearchStatus("error");
+      return;
+    }
+
+    setLiteratureSearchStatus("loading");
+    setLiteratureSearchError("");
+    setLiteratureActionMessage("");
+
+    try {
+      const response = await fetch(
+        \`/api/research/literature?q=\${encodeURIComponent(query)}\`,
+      );
+      const payload = (await response.json()) as {
+        error?: string;
+        items?: LiteratureDiscoveryResult[];
+      };
+
+      if (!response.ok) {
+        throw new Error(payload.error || "Literature search failed.");
+      }
+
+      setLiteratureResults(Array.isArray(payload.items) ? payload.items : []);
+      setLiteratureSearchStatus("idle");
+    } catch (error) {
+      setLiteratureSearchError(
+        error instanceof Error
+          ? error.message
+          : "Literature discovery is temporarily unavailable.",
+      );
+      setLiteratureSearchStatus("error");
+    }
+  }
+
+  function addDiscoveredCitation(result: LiteratureDiscoveryResult) {
+    const duplicate = project?.citations.some(
+      (citation) =>
+        (result.doi && citation.doi?.toLowerCase() === result.doi.toLowerCase()) ||
+        citation.title.trim().toLowerCase() === result.title.trim().toLowerCase(),
+    );
+
+    if (duplicate) {
+      setLiteratureActionMessage("This publication is already in the project literature register.");
+      return;
+    }
+
+    const citation: ResearchCitation = {
+      id: window.crypto.randomUUID(),
+      title: result.title,
+      authors: result.authors.join(", ") || undefined,
+      year: result.year,
+      doi: result.doi,
+      url: result.sourceUrl,
+      abstract: result.abstract,
+      screeningStatus: "not-screened",
+      verification: "unverified",
+    };
+
+    updateCurrent((current) => ({
+      ...current,
+      citations: [...current.citations, citation],
+    }));
+    setLiteratureActionMessage("Added as an unverified reference. Check the DOI or publisher source before marking it verified.");
   }
 
   function verifyCitation(citationId: string) {
@@ -683,7 +771,109 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
         )}
 
         {tab === "literature" && (
-          <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+          <>
+            <section className="mt-5 rounded-3xl border border-cyan-400/15 bg-[#0B111A] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">Discover literature</h2>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Search Crossref publication metadata by title, author, DOI, or topic.
+                  </p>
+                </div>
+                <span className="rounded-full border border-cyan-400/15 bg-cyan-400/5 px-3 py-1.5 text-[9px] font-mono uppercase tracking-wider text-cyan-200">
+                  Crossref metadata
+                </span>
+              </div>
+
+              <form onSubmit={searchLiterature} className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <input
+                  value={literatureQuery}
+                  onChange={(event) => setLiteratureQuery(event.target.value)}
+                  className="field-control min-w-0 flex-1"
+                  placeholder="e.g. digital twin predictive maintenance engineering"
+                  aria-label="Search literature"
+                  minLength={3}
+                  maxLength={200}
+                />
+                <button
+                  type="submit"
+                  disabled={literatureSearchStatus === "loading"}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-xs font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:cursor-wait disabled:opacity-50"
+                >
+                  {literatureSearchStatus === "loading" ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Search className="h-4 w-4" />
+                  )}
+                  Search literature
+                </button>
+              </form>
+
+              {literatureSearchError && (
+                <p role="alert" className="mt-3 rounded-xl border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-xs text-rose-200">
+                  {literatureSearchError}
+                </p>
+              )}
+              {literatureActionMessage && (
+                <p role="status" className="mt-3 rounded-xl border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs text-cyan-100/80">
+                  {literatureActionMessage}
+                </p>
+              )}
+
+              {literatureResults.length > 0 && (
+                <div className="mt-5 grid gap-3 lg:grid-cols-2">
+                  {literatureResults.map((result, index) => {
+                    const alreadyAdded = project.citations.some(
+                      (citation) =>
+                        (result.doi && citation.doi?.toLowerCase() === result.doi.toLowerCase()) ||
+                        citation.title.trim().toLowerCase() === result.title.trim().toLowerCase(),
+                    );
+                    return (
+                      <article key={result.doi || result.title + "-" + index} className="rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="text-sm font-semibold leading-6 text-white">{result.title}</h3>
+                          {result.year && (
+                            <span className="shrink-0 text-[10px] font-mono text-slate-500">{result.year}</span>
+                          )}
+                        </div>
+                        <p className="mt-2 text-xs leading-5 text-slate-400">
+                          {result.authors.slice(0, 5).join(", ") || "Author metadata unavailable"}
+                          {result.authors.length > 5 ? " et al." : ""}
+                        </p>
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          {[result.journal, result.publisher, result.type].filter(Boolean).join(" · ")}
+                        </p>
+                        {result.doi && (
+                          <p className="mt-2 break-all text-[10px] text-cyan-300">DOI: {result.doi}</p>
+                        )}
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          {result.sourceUrl && (
+                            <a href={result.sourceUrl} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-700 px-3 py-2 text-[10px] text-slate-300 hover:border-cyan-400/30 hover:text-cyan-200">
+                              View publisher record
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            disabled={alreadyAdded}
+                            onClick={() => addDiscoveredCitation(result)}
+                            className="rounded-lg bg-cyan-300 px-3 py-2 text-[10px] font-semibold text-slate-950 hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {alreadyAdded ? "Already added" : "Add to project"}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+              {literatureSearchStatus === "idle" && literatureResults.length === 0 && (
+                <p className="mt-4 text-xs text-slate-600">
+                  Search results are bibliographic metadata, not full text or source verification. Added publications remain unverified until checked.
+                </p>
+              )}
+            </section>
+
+            <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
             <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
               <SectionHeading title="Literature register" subtitle="Capture references and verify them against the original publication or trusted publisher record." />
               {project.citations.length === 0 ? (
@@ -789,7 +979,8 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                 <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Add unverified reference</button>
               </form>
             </div>
-          </section>
+            </section>
+          </>
         )}
 
         {tab === "gaps" && (
