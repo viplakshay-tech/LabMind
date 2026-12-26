@@ -106,7 +106,7 @@ create index if not exists research_datasets_project_idx on public.research_data
 create index if not exists research_evidence_project_idx on public.research_evidence(project_id);
 
 create or replace function public.research_touch_updated_at()
-returns trigger language plpgsql set search_path = public as $$
+returns trigger language plpgsql set search_path = pg_catalog as $$
 begin
   new.updated_at = now();
   return new;
@@ -114,7 +114,7 @@ end;
 $$;
 
 create or replace function public.is_active_institution_member(target_institution_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $$
+returns boolean language sql stable security definer set search_path = pg_catalog as $$
   select exists (
     select 1 from public.institution_memberships membership
     where membership.institution_id = target_institution_id
@@ -124,7 +124,7 @@ returns boolean language sql stable security definer set search_path = public, a
 $$;
 
 create or replace function public.is_institution_admin(target_institution_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $$
+returns boolean language sql stable security definer set search_path = pg_catalog as $$
   select exists (
     select 1 from public.institution_memberships membership
     where membership.institution_id = target_institution_id
@@ -135,7 +135,7 @@ returns boolean language sql stable security definer set search_path = public, a
 $$;
 
 create or replace function public.is_institution_owner(target_institution_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $$
+returns boolean language sql stable security definer set search_path = pg_catalog as $$
   select exists (
     select 1 from public.institution_memberships membership
     where membership.institution_id = target_institution_id
@@ -146,7 +146,7 @@ returns boolean language sql stable security definer set search_path = public, a
 $$;
 
 create or replace function public.can_view_research_project(target_project_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $labmind$
+returns boolean language sql stable security definer set search_path = pg_catalog as $labmind$
   select exists (
     select 1 from public.research_projects project
     where project.id = target_project_id
@@ -167,7 +167,7 @@ returns boolean language sql stable security definer set search_path = public, a
 $labmind$;
 
 create or replace function public.can_edit_research_project(target_project_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $labmind$
+returns boolean language sql stable security definer set search_path = pg_catalog as $labmind$
   select exists (
     select 1 from public.research_projects project
     where project.id = target_project_id
@@ -189,7 +189,7 @@ returns boolean language sql stable security definer set search_path = public, a
 $labmind$;
 
 create or replace function public.can_manage_research_project(target_project_id uuid)
-returns boolean language sql stable security definer set search_path = public, auth as $labmind$
+returns boolean language sql stable security definer set search_path = pg_catalog as $labmind$
   select exists (
     select 1 from public.research_projects project
     where project.id = target_project_id
@@ -218,7 +218,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public, auth
+set search_path = pg_catalog
 as $labmind$
   select exists (
     select 1
@@ -232,7 +232,7 @@ as $labmind$
 $labmind$;
 
 create or replace function public.research_bootstrap_institution_owner()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = pg_catalog as $$
 begin
   insert into public.institution_memberships (institution_id, user_id, role, status, joined_at)
   values (new.id, new.created_by, 'owner', 'active', now())
@@ -242,7 +242,7 @@ end;
 $$;
 
 create or replace function public.research_bootstrap_project_owner()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = pg_catalog as $$
 begin
   insert into public.research_project_members (project_id, user_id, role, added_by)
   values (new.id, new.created_by, 'owner', new.created_by)
@@ -264,6 +264,24 @@ drop trigger if exists research_project_owner_bootstrap on public.research_proje
 create trigger research_project_owner_bootstrap after insert on public.research_projects
 for each row execute function public.research_bootstrap_project_owner();
 
+revoke execute on function public.research_touch_updated_at() from public, anon, authenticated;
+revoke execute on function public.research_bootstrap_institution_owner() from public, anon, authenticated;
+revoke execute on function public.research_bootstrap_project_owner() from public, anon, authenticated;
+revoke execute on function public.is_active_institution_member(uuid) from public, anon, authenticated;
+revoke execute on function public.is_institution_admin(uuid) from public, anon, authenticated;
+revoke execute on function public.is_institution_owner(uuid) from public, anon, authenticated;
+revoke execute on function public.can_view_research_project(uuid) from public, anon, authenticated;
+revoke execute on function public.can_edit_research_project(uuid) from public, anon, authenticated;
+revoke execute on function public.can_manage_research_project(uuid) from public, anon, authenticated;
+revoke execute on function public.is_active_project_institution_member(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.is_active_institution_member(uuid) to authenticated;
+grant execute on function public.is_institution_admin(uuid) to authenticated;
+grant execute on function public.is_institution_owner(uuid) to authenticated;
+grant execute on function public.can_view_research_project(uuid) to authenticated;
+grant execute on function public.can_edit_research_project(uuid) to authenticated;
+grant execute on function public.can_manage_research_project(uuid) to authenticated;
+grant execute on function public.is_active_project_institution_member(uuid, uuid) to authenticated;
+
 alter table public.institutions enable row level security;
 alter table public.institution_memberships enable row level security;
 alter table public.research_projects enable row level security;
@@ -271,6 +289,11 @@ alter table public.research_project_members enable row level security;
 alter table public.research_citations enable row level security;
 alter table public.research_datasets enable row level security;
 alter table public.research_evidence enable row level security;
+
+revoke create on schema public from public, anon, authenticated;
+grant usage on schema public to authenticated;
+revoke all on table public.institutions, public.institution_memberships, public.research_projects, public.research_project_members, public.research_citations, public.research_datasets, public.research_evidence from public, anon, authenticated;
+grant select, insert, update, delete on table public.institutions, public.institution_memberships, public.research_projects, public.research_project_members, public.research_citations, public.research_datasets, public.research_evidence to authenticated;
 
 drop policy if exists "Institution members can view their institutions" on public.institutions;
 create policy "Institution members can view their institutions" on public.institutions
