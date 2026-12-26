@@ -33,6 +33,7 @@ export interface CircuitWorkspaceState {
 
 export type CircuitWorkspaceAction =
   | { type: "INIT"; experiment: Experiment; inputs: Record<string, number> }
+  | { type: "RESTORE_SNAPSHOT"; snapshot: CircuitWorkspaceSnapshot }
   | { type: "SET_INPUT"; name: string; value: number }
   | { type: "TOGGLE_FAULT"; fault: ActiveFault }
   | { type: "CLEAR_FAULTS" }
