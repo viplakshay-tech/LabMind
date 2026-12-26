@@ -67,6 +67,62 @@ begin
 end;
 $$;
 
+-- An institution admin cannot promote another member to owner/admin.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+update public.institution_memberships
+set role = 'institution_admin'
+where institution_id = '20000000-0000-4000-8000-000000000001'
+  and user_id = '10000000-0000-4000-8000-000000000002';
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $
+declare
+  affected_rows integer;
+begin
+  begin
+    update public.institution_memberships
+    set role = 'institution_admin'
+    where institution_id = '20000000-0000-4000-8000-000000000001'
+      and user_id = '10000000-0000-4000-8000-000000000003';
+    raise exception 'RLS failed: institution admin promoted another member to admin';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: institution admin cannot grant elevated institution roles';
+  end;
+
+  delete from public.institution_memberships
+  where institution_id = '20000000-0000-4000-8000-000000000001'
+    and user_id = '10000000-0000-4000-8000-000000000001';
+  get diagnostics affected_rows = row_count;
+  if affected_rows <> 0 then
+    raise exception 'RLS failed: institution admin removed the institution owner';
+  end if;
+  raise notice 'PASS: institution admin cannot remove the owner membership';
+end;
+$;
+
+-- Suspending an institution member revokes project access even if project membership remains.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+update public.institution_memberships
+set status = 'suspended'
+where institution_id = '20000000-0000-4000-8000-000000000001'
+  and user_id = '10000000-0000-4000-8000-000000000002';
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $
+declare
+  visible_projects integer;
+begin
+  select count(*) into visible_projects
+  from public.research_projects
+  where id = '30000000-0000-4000-8000-000000000001';
+  if visible_projects <> 0 then
+    raise exception 'RLS failed: suspended institution member retained project access';
+  end if;
+  raise notice 'PASS: suspended institution member loses project access';
+end;
+$;
+
 -- An active institution member who is not a project collaborator must not see the project.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 do $$
