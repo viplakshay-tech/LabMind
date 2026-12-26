@@ -1,3 +1,5 @@
+import { createClient } from "@supabase/supabase-js";
+
 type SourceCitationInput = {
   id: string;
   title: string;
@@ -101,6 +103,44 @@ function validateSuggestions(
 }
 
 export async function POST(request: Request) {
+  const authorization = request.headers.get("authorization") ?? "";
+  const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+
+  if (!accessToken) {
+    return Response.json(
+      { error: "Sign in to LabMind before requesting AI research-gap suggestions." },
+      { status: 401 },
+    );
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return Response.json(
+      { error: "Supabase Auth is not configured for this environment." },
+      { status: 503 },
+    );
+  }
+
+  const authClient = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const { data: authData, error: authError } =
+    await authClient.auth.getUser(accessToken);
+
+  if (authError || !authData.user) {
+    return Response.json(
+      { error: "Your LabMind session is invalid or expired. Sign in again." },
+      { status: 401 },
+    );
+  }
+
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > 60000) {
     return Response.json({ error: "The literature context is too large." }, { status: 413 });
