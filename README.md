@@ -422,13 +422,13 @@ npm install
 
 ## 3. Configure environment variables
 
-Create:
+Copy the safe template to a local environment file:
 
-```text
-.env.local
+```cmd
+copy .env.example .env.local
 ```
 
-Add your own credentials:
+Replace the placeholders with your own credentials:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
