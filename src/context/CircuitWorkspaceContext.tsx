@@ -27,6 +27,7 @@ import type {
   CircuitWorkspaceState,
 } from "@/types/circuitWorkspace";
 import { TROUBLESHOOTER_STATE_KEY } from "@/types/circuitWorkspace";
+import { isCircuitWorkspaceSnapshot } from "@/lib/circuitHistory";
 
 const HISTORY_LIMIT = 80;
 
@@ -157,37 +158,6 @@ function circuitWorkspaceReducer(
   }
 }
 
-function isCircuitSnapshot(value: unknown): value is CircuitWorkspaceSnapshot {
-  if (!value || typeof value !== "object") return false;
-
-  const snapshot = value as Partial<CircuitWorkspaceSnapshot>;
-  const validRecord = (candidate: unknown): candidate is Record<string, number> =>
-    Boolean(candidate) &&
-    typeof candidate === "object" &&
-    !Array.isArray(candidate) &&
-    Object.values(candidate).every(
-      (item) => typeof item === "number" && Number.isFinite(item),
-    );
-
-  return (
-    typeof snapshot.experimentId === "string" &&
-    typeof snapshot.timestamp === "string" &&
-    validRecord(snapshot.inputs) &&
-    validRecord(snapshot.expectedOutputs) &&
-    validRecord(snapshot.observedOutputs) &&
-    Array.isArray(snapshot.faults) &&
-    snapshot.faults.every(
-      (fault) =>
-        Boolean(fault) &&
-        typeof fault.id === "string" &&
-        typeof fault.target === "string" &&
-        ["FLOATING_INPUT", "OUTPUT_STUCK_LOW", "OUTPUT_STUCK_HIGH"].includes(
-          fault.kind,
-        ),
-    )
-  );
-}
-
 interface CircuitWorkspaceContextValue extends CircuitWorkspaceState {
   setInput: (name: string, value: number) => void;
   toggleFault: (fault: ActiveFault) => void;
@@ -256,7 +226,7 @@ export function CircuitWorkspaceProvider({
         if (Array.isArray(parsed)) {
           setHistory(
             parsed
-              .filter(isCircuitSnapshot)
+              .filter(isCircuitWorkspaceSnapshot)
               .filter((snapshot) => snapshot.experimentId === experiment.id)
               .slice(-HISTORY_LIMIT),
           );
