@@ -28,9 +28,11 @@ import {
 
 import type { LabCatalogExperiment } from "@/data/labCatalog";
 import { getExperimentEngine } from "@/lib/experimentEngineRouter";
+import type { ExperimentRunSnapshot } from "@/lib/digitalTwinState";
 
 type Props = {
   experiment: LabCatalogExperiment;
+  onRunComplete?: (snapshot: ExperimentRunSnapshot) => void;
 };
 
 type Status = "READY" | "RUNNING" | "COMPLETE";
@@ -382,6 +384,7 @@ function calculateResults(
 
 export default function UniversalLabWorkspace({
   experiment,
+  onRunComplete,
 }: Props) {
   const engine = getExperimentEngine(experiment);
 
@@ -527,14 +530,35 @@ export default function UniversalLabWorkspace({
   };
 
   const runExperiment = () => {
+    const nextRunNumber = runs + 1;
+    const nextResults = calculateResults(experiment.engineType, fields);
+    const parameters = Object.fromEntries(
+      fields
+        .filter((field) => field.value.trim() !== "")
+        .map((field) => [field.label, Number(field.value)])
+        .filter(([, value]) => Number.isFinite(value)),
+    ) as Record<string, number>;
+
     setStatus("RUNNING");
-    setRuns((current) => current + 1);
+    setRuns(nextRunNumber);
 
     window.setTimeout(() => {
-      setResults(
-        calculateResults(experiment.engineType, fields),
-      );
+      setResults(nextResults);
       setStatus("COMPLETE");
+      onRunComplete?.({
+        id: window.crypto.randomUUID(),
+        runNumber: nextRunNumber,
+        recordedAt: new Date().toISOString(),
+        parameters,
+        outputs: nextResults,
+        classification:
+          experiment.engineType === "numerical" ||
+          experiment.engineType === "engineering-lab"
+            ? "calculated"
+            : "estimated",
+        caveat:
+          "Captured from the current LabMind workspace calculation template. This record is not a physical measurement or a validated domain-specific simulation.",
+      });
     }, 500);
   };
 
