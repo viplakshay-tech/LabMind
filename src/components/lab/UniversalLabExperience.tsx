@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import UniversalDigitalTwin from "@/components/smart-lab/UniversalDigitalTwin";
 import UniversalLabWorkspace from "@/components/lab/UniversalLabWorkspace";
@@ -13,6 +13,50 @@ export default function UniversalLabExperience({
   experiment: LabCatalogExperiment;
 }) {
   const [history, setHistory] = useState<ExperimentRunSnapshot[]>([]);
+  const [historyHydrated, setHistoryHydrated] = useState(false);
+  const [historyWarning, setHistoryWarning] = useState("");
+  const storageKey = `labmind.twin-runs.v1:${experiment.id}`;
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter(
+            (entry): entry is ExperimentRunSnapshot =>
+              Boolean(
+                entry &&
+                  typeof entry === "object" &&
+                  typeof entry.id === "string" &&
+                  typeof entry.runNumber === "number" &&
+                  typeof entry.recordedAt === "string" &&
+                  entry.parameters &&
+                  typeof entry.parameters === "object" &&
+                  Array.isArray(entry.outputs) &&
+                  (entry.classification === "calculated" ||
+                    entry.classification === "estimated") &&
+                  typeof entry.caveat === "string",
+              ),
+          );
+          setHistory(valid.slice(-24));
+        }
+      }
+    } catch {
+      setHistoryWarning("Saved run history could not be loaded from browser storage.");
+    } finally {
+      setHistoryHydrated(true);
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!historyHydrated) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(history));
+    } catch {
+      setHistoryWarning("Run history is available in this page, but browser storage could not save it.");
+    }
+  }, [history, historyHydrated, storageKey]);
 
   const recordRun = useCallback((snapshot: ExperimentRunSnapshot) => {
     setHistory((current) => [...current, snapshot].slice(-24));
@@ -42,6 +86,11 @@ export default function UniversalLabExperience({
         />
       </section>
 
+      {historyWarning && (
+        <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">
+          {historyWarning}
+        </p>
+      )}
       <UniversalDigitalTwin
         key={experiment.id + "-twin"}
         experiment={experiment}
