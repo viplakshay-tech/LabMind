@@ -260,8 +260,8 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       kind: evidenceDraft.kind,
       sourceDescription: evidenceDraft.sourceDescription.trim(),
       createdAt: new Date().toISOString(),
+      reviewed: false,
       validated: false,
-      validationNotes: undefined,
       methodVersion: evidenceDraft.methodVersion.trim() || undefined,
     };
 
@@ -285,7 +285,12 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       ...current,
       evidence: current.evidence.map((record) =>
         record.id === evidenceId
-          ? { ...record, validated: true, validationNotes: note }
+          ? {
+              ...record,
+              reviewed: true,
+              reviewNotes: note,
+              reviewedAt: new Date().toISOString(),
+            }
           : record,
       ),
     }));
@@ -426,6 +431,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
           sourceDescription:
             `Imported from the LabMind workspace for ${link.title}. ${snapshot.caveat}`,
           createdAt: snapshot.recordedAt,
+          reviewed: false,
           validated: false,
           methodVersion: "workspace-calculation-template",
           payload: {
@@ -1054,15 +1060,17 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                         </div>
                         <div className="flex flex-col items-end gap-1">
                           <span className="rounded-full border border-violet-400/20 bg-violet-400/5 px-2.5 py-1 text-[9px] font-mono uppercase tracking-wider text-violet-200">{getEvidenceTrustLabel(record.kind)}</span>
-                          <span className={"text-[9px] font-mono uppercase tracking-wider " + (record.validated ? "text-emerald-300" : "text-amber-300")}>{record.validated ? "Researcher reviewed" : "Not reviewed"}</span>
+                          <span className={"text-[9px] font-mono uppercase tracking-wider " + (record.reviewed ? "text-emerald-300" : "text-amber-300")}>{record.reviewed ? "Researcher reviewed" : "Not reviewed"}</span>
+                          <span className="text-[9px] font-mono uppercase tracking-wider text-slate-500">{record.validated ? "Validation recorded" : "Not technically validated"}</span>
                         </div>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-3 text-[10px] text-slate-600">
                         <span>Recorded {new Date(record.createdAt).toLocaleString()}</span>
                         {record.methodVersion && <span>Method: {record.methodVersion}</span>}
                       </div>
-                      {record.validationNotes && <p className="mt-3 text-xs leading-5 text-emerald-200/70">Review note: {record.validationNotes}</p>}
-                      {!record.validated && (
+                      {record.reviewNotes && <p className="mt-3 text-xs leading-5 text-emerald-200/70">Researcher review note: {record.reviewNotes}</p>}
+                      {record.reviewedAt && <p className="mt-1 text-[10px] text-slate-600">Reviewed {new Date(record.reviewedAt).toLocaleString()}</p>}
+                      {!record.reviewed && (
                         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                           <input value={reviewNotes[record.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [record.id]: event.target.value }))} className="field-control" placeholder="Describe the review performed" />
                           <button type="button" disabled={!(reviewNotes[record.id] ?? "").trim()} onClick={() => recordEvidenceReview(record.id)} className="shrink-0 rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 disabled:opacity-40">Record review</button>
