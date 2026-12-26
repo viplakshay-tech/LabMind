@@ -171,6 +171,12 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
   }, [hydrated, projects]);
 
   const project = projects.find((item) => item.id === projectId) ?? null;
+  const eligibleCitationCount =
+    project?.citations.filter(
+      (citation) =>
+        citation.verification === "researcher-verified" &&
+        citation.screeningStatus === "include",
+    ).length ?? 0;
 
   function updateCurrent(
     transform: (current: ResearchProject) => ResearchProject,
@@ -416,11 +422,16 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
   }
 
   async function generateGapSuggestions() {
-    const eligibleCitations = project?.citations.filter(
-      (citation) =>
-        citation.verification === "researcher-verified" &&
-        citation.screeningStatus === "include",
-    ) ?? [];
+    const eligibleCitations = (project?.citations ?? [])
+      .filter(
+        (citation) =>
+          citation.verification === "researcher-verified" &&
+          citation.screeningStatus === "include",
+      )
+      .sort((left, right) =>
+        (right.screenedAt ?? "").localeCompare(left.screenedAt ?? ""),
+      )
+      .slice(0, 8);
 
     if (eligibleCitations.length < 2) {
       setGapSuggestionError(
@@ -1380,13 +1391,13 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                     </div>
                     <p className="mt-1 text-xs leading-5 text-slate-500">
                       Compares only references that are both researcher-verified and included in this project&apos;s literature review.
-                      Eligible sources: {project.citations.filter((citation) => citation.verification === "researcher-verified" && citation.screeningStatus === "include").length}.
+                      Eligible sources: {eligibleCitationCount}. The analysis uses up to eight most recently screened eligible sources.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={generateGapSuggestions}
-                    disabled={gapSuggestionsLoading || project.citations.filter((citation) => citation.verification === "researcher-verified" && citation.screeningStatus === "include").length < 2}
+                    disabled={gapSuggestionsLoading || eligibleCitationCount < 2}
                     className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-300/20 bg-violet-300/10 px-4 py-2.5 text-xs text-violet-100 transition hover:bg-violet-300/15 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {gapSuggestionsLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
