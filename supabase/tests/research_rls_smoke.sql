@@ -143,6 +143,16 @@ begin
   end;
 
   begin
+    update public.research_datasets
+    set created_by = auth.uid()
+    where id = '40000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: editor changed dataset creator';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: dataset creator provenance is immutable';
+  end;
+
+  begin
     update public.research_evidence
     set created_by = auth.uid()
     where id = '60000000-0000-4000-8000-000000000001';
@@ -193,6 +203,23 @@ begin
   end;
 end;
 $project_editor_test$;
+
+-- Project owners can manage memberships, but cannot mutate row identity.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+do $project_member_identity_test$
+begin
+  begin
+    update public.research_project_members
+    set user_id = '10000000-0000-4000-8000-000000000003'
+    where project_id = '30000000-0000-4000-8000-000000000001'
+      and user_id = '10000000-0000-4000-8000-000000000002';
+    raise exception 'Security failed: owner changed project membership identity';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: project membership identity is immutable';
+  end;
+end;
+$project_member_identity_test$;
 
 -- An institution admin cannot promote another member to owner/admin.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
