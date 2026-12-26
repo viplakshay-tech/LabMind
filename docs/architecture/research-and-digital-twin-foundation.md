@@ -10,6 +10,8 @@ A project advances through Idea, Literature Review, Gap Exploration, Research Qu
 
 Stage transitions are explicit researcher actions. A transition does not automatically certify that its exit criteria have been met.
 
+The current project workspace includes a literature register with source verification, method/findings/limitations notes, explicit inclusion/exclusion screening, and a written screening rationale. Candidate research gaps link back to the sources used to formulate them. Candidate gaps remain provisional until a researcher documents a review outcome. Methodology records capture approach, variables, controls, procedure, assumptions, limitations, and version.
+
 ## Evidence provenance
 
 Every future research result must retain its origin:
@@ -38,7 +40,7 @@ The current interface labels registered 3D and temporal previews separately and 
 
 The initial Research Workspace stores drafts in browser local storage. This is a working UI prototype, not multi-user persistence.
 
-The Supabase migration in the migrations directory introduces institution membership, project collaboration roles, citations, dataset provenance, evidence provenance, and row-level security. It is a schema artifact and has not been applied to a Supabase project. The application is not yet wired to these tables.
+The Supabase migrations in the migrations directory introduce institution membership, project collaboration roles, citations and literature screening, dataset provenance, evidence provenance, candidate research gaps, methodology records, and row-level security. They are schema artifacts and have not been applied to a Supabase project. The application is not yet wired to these tables.
 
 ## Deployment sequence
 
