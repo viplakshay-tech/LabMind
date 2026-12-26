@@ -769,10 +769,10 @@ export default function SmartLabPage() {
                 onChange={(value) =>
                   setTwinCoverage(value as "all" | TwinCoverageKind)
                 }
-                options={["core", "asset", "timeline", "none"]}
+                options={["core", "preview", "timeline", "none"]}
                 formatter={(value) => {
                   if (value === "core") return "Specialized Core 3D + 4D";
-                  if (value === "asset") return "Registered 3D representation";
+                  if (value === "preview") return "Registered 3D preview";
                   if (value === "timeline") return "Temporal preview only";
                   return "No twin capability enabled";
                 }}
@@ -1019,7 +1019,7 @@ export default function SmartLabPage() {
           <div className="rounded-3xl border border-slate-800 bg-[#0B1018]/75 p-5">
             <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-400">
               <Eye className="h-4 w-4" />
-              Asset-Backed Coverage
+              Registered 3D Preview
             </div>
             <div className="mt-3 text-2xl font-semibold text-white">
               {smartLabRecords.filter(
