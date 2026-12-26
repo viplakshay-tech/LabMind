@@ -86,12 +86,6 @@ export default async function SmartLabExperimentPage({ params }: PageProps) {
 
   const coverage = getTwinCoverage(resolvedExperiment);
 
-  const capabilities = (
-    resolvedExperiment as unknown as {
-      capabilities?: { digitalTwin3D?: boolean; timeline4D?: boolean };
-    }
-  ).capabilities;
-
   const twin3DAvailable = coverage.has3DRepresentation;
   const timeline4DAvailable = coverage.hasTemporalPreview;
 
