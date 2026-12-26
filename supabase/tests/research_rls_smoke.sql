@@ -91,8 +91,18 @@ begin
     when insufficient_privilege then
       raise notice 'PASS: project editor cannot grant elevated roles';
   end;
+
+  begin
+    update public.research_projects
+    set created_by = auth.uid()
+    where id = '30000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: project editor changed the project creator';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: project creator cannot be replaced by an editor';
+  end;
 end;
-$$;
+$;
 
 -- An institution admin cannot promote another member to owner/admin.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
@@ -125,6 +135,16 @@ begin
     raise exception 'RLS failed: institution admin removed the institution owner';
   end if;
   raise notice 'PASS: institution admin cannot remove the owner membership';
+
+  begin
+    update public.institutions
+    set created_by = auth.uid()
+    where id = '20000000-0000-4000-8000-000000000001';
+    raise exception 'Security failed: institution admin changed the institution creator';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: institution creator cannot be replaced by an admin';
+  end;
 end;
 $institution_role_test$;
 
