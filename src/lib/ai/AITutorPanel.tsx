@@ -64,7 +64,7 @@ export default function AITutorPanel({
     setMessage("");
 
     const newUserMessage: ChatMessage = {
-      id: `${Date.now()}-user`,
+      id: `${crypto.randomUUID()}-user`,
       role: "user",
       content: userMessage,
     };
@@ -105,7 +105,7 @@ export default function AITutorPanel({
       setMessages((current) => [
         ...current,
         {
-          id: `${Date.now()}-assistant`,
+          id: `${crypto.randomUUID()}-assistant`,
           role: "assistant",
           content: data.reply || "No response received.",
         },
@@ -119,7 +119,7 @@ export default function AITutorPanel({
       setMessages((current) => [
         ...current,
         {
-          id: `${Date.now()}-error`,
+          id: `${crypto.randomUUID()}-error`,
           role: "assistant",
           content: `I couldn't process that request right now. ${errorMessage}`,
         },
