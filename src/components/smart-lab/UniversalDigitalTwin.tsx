@@ -334,7 +334,9 @@ export default function UniversalDigitalTwin({
       } satisfies TimelineFrame;
     });
   }, [experiment, coverage.hasTemporalPreview, simulationHistory]);
-  const [frameIndex, setFrameIndex] = useState(0);
+  const [frameIndex, setFrameIndex] = useState(() =>
+    Math.max(0, simulationHistory.length - 1),
+  );
   const [playing, setPlaying] = useState(false);
   const frame = frames[frameIndex] ?? {
     id: "no-preview",
@@ -345,15 +347,6 @@ export default function UniversalDigitalTwin({
     metric: "No temporal preview",
   };
   const progress = frame.factor;
-
-  useEffect(() => {
-    setPlaying(false);
-    setFrameIndex(
-      simulationHistory.length > 0 && frames.length > 0
-        ? frames.length - 1
-        : 0,
-    );
-  }, [experiment.id, frames.length, simulationHistory.length]);
 
   const step = (direction: number) => {
     setFrameIndex((current) => {
