@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -364,7 +363,6 @@ export default function ResearchWorkspace() {
                 const stageIndex = RESEARCH_STAGES.findIndex((stage) => stage.id === project.stage);
                 const currentStage = RESEARCH_STAGES[stageIndex];
                 const progress = getResearchProgress(project.stage);
-                const nextStage = RESEARCH_STAGES[Math.min(stageIndex + 1, RESEARCH_STAGES.length - 1)];
                 const isPaused = project.status === "on-hold";
                 const isArchived = project.status === "archived";
                 const isAtEnd = stageIndex === RESEARCH_STAGES.length - 1;
