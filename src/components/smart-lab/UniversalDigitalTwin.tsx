@@ -73,19 +73,19 @@ function buildTimeline(experiment: LabCatalogExperiment): TimelineFrame[] {
     label,
     detail:
       index === 0
-        ? "Digital twin created from experiment metadata."
+        ? "Workflow preview begins. No experiment measurement is implied."
         : index === 1
-          ? "Student parameters are propagated into the twin state."
+          ? "This stage represents a planned setup step; live parameters are not yet bound to this preview."
           : index === 2
-            ? "The selected engine is represented as an active temporal state."
+            ? "This stage represents the process phase. It is not a live hardware telemetry feed."
             : index === 3
-              ? "The twin reflects the current experiment state."
+              ? "This is a temporal workflow marker, not a synchronized physical-system state."
               : index === 4
-                ? "The result state is preserved for replay and comparison."
-                : "The final frame is ready for contextual academic services.",
+                ? "A result-review stage is shown; source data must be recorded separately."
+                : "The workflow preview reaches its review stage. Researcher validation remains required.",
     factor: index / (values.length - 1),
-    status: index < 2 ? "PREPARE" : index < 5 ? "PERFORM" : "REFLECT",
-    metric: `${Math.round(100 + index * 17)}% state coverage`,
+    status: index < 2 ? "SETUP" : index < 5 ? "PROCESS" : "REVIEW",
+    metric: "Stage " + (index + 1) + " of " + values.length + " · workflow preview",
   }));
 }
 
@@ -301,10 +301,20 @@ function TwinWorld({
 
 export default function UniversalDigitalTwin({ experiment }: Props) {
   const coverage = getTwinCoverage(experiment);
-  const frames = useMemo(() => buildTimeline(experiment), [experiment]);
+  const frames = useMemo(
+    () => (coverage.hasTemporalPreview ? buildTimeline(experiment) : []),
+    [experiment, coverage.hasTemporalPreview],
+  );
   const [frameIndex, setFrameIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const frame = frames[frameIndex];
+  const frame = frames[frameIndex] ?? {
+    id: "no-preview",
+    label: "Temporal preview unavailable",
+    detail: "A staged temporal preview is not registered for this experiment.",
+    factor: 0,
+    status: "NOT ENABLED",
+    metric: "No temporal preview",
+  };
   const progress = frame.factor;
 
   const step = (direction: number) => {
@@ -317,7 +327,7 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
   };
 
   useEffect(() => {
-    if (!playing) return undefined;
+    if (!playing || frames.length === 0) return undefined;
     const timer = window.setInterval(() => {
       setFrameIndex((current) => {
         if (current >= frames.length - 1) {
@@ -336,13 +346,13 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
         <div>
           <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.22em] text-cyan-400">
             <Boxes className="h-4 w-4" />
-            Universal 3D + 4D Digital Twin
+            Digital Twin Capability Preview
           </div>
           <h2 className="mt-2 text-lg font-semibold text-white sm:text-xl">
             {experiment.title}
           </h2>
           <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">
-            Engine-aware spatial representation with a shared temporal experiment timeline. The original core circuit twin remains preserved for the eight specialized ECE experiments.
+            Registered 3D and temporal capabilities are shown per experiment. Workflow stages are previews unless explicitly connected to a model; this view is not connected to physical hardware.
           </p>
         </div>
 
@@ -358,12 +368,24 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
 
       <div className="grid gap-0 xl:grid-cols-[minmax(0,1.4fr)_420px]">
         <div className="min-h-[480px] bg-[#050a11]">
-          <Canvas camera={{ position: [8.6, 6.2, 9.6], fov: 42 }}>
-            <color attach="background" args={["#050a11"]} />
-            <fog attach="fog" args={["#050a11", 10, 24]} />
-            <TwinWorld experiment={experiment} progress={progress} />
-            <OrbitControls enablePan enableZoom minDistance={5} maxDistance={18} maxPolarAngle={Math.PI / 2.05} />
-          </Canvas>
+          {coverage.has3DRepresentation ? (
+            <Canvas camera={{ position: [8.6, 6.2, 9.6], fov: 42 }}>
+              <color attach="background" args={["#050a11"]} />
+              <fog attach="fog" args={["#050a11", 10, 24]} />
+              <TwinWorld experiment={experiment} progress={progress} />
+              <OrbitControls enablePan enableZoom minDistance={5} maxDistance={18} maxPolarAngle={Math.PI / 2.05} />
+            </Canvas>
+          ) : (
+            <div className="flex min-h-[480px] items-center justify-center bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.07),transparent_55%)] p-8 text-center">
+              <div className="max-w-sm">
+                <Boxes className="mx-auto h-10 w-10 text-slate-600" />
+                <h3 className="mt-4 text-lg font-semibold text-slate-300">3D representation not enabled</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-500">
+                  This experiment can still use its registered lab workflow. A 3D model will appear here only after an experiment-specific representation is implemented and enabled.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         <aside className="border-t border-white/10 bg-[#090F18] xl:border-l xl:border-t-0">
@@ -380,11 +402,12 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
             </p>
           </div>
 
+{coverage.hasTemporalPreview ? (
           <div className="p-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-400">
                 <Clock3 className="h-4 w-4" />
-                4D Timeline
+                Temporal workflow preview
               </div>
               <span className="text-[10px] font-mono text-slate-600">
                 T{frameIndex}
@@ -477,12 +500,22 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
               </button>
             </div>
           </div>
-
+          ) : (
+            <div className="p-5">
+              <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em] text-slate-500">
+                <Clock3 className="h-4 w-4" />
+                Temporal preview unavailable
+              </div>
+              <p className="mt-3 text-xs leading-6 text-slate-500">
+                This experiment has no registered temporal-preview capability yet. Its workspace remains available independently.
+              </p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-5">
-            <TwinMetric icon={<Sparkles className="h-4 w-4" />} label="3D" value="READY" />
-            <TwinMetric icon={<TimerReset className="h-4 w-4" />} label="4D" value="REPLAY" />
+            <TwinMetric icon={<Sparkles className="h-4 w-4" />} label="3D" value={coverage.has3DRepresentation ? "AVAILABLE" : "NOT ENABLED"} />
+            <TwinMetric icon={<TimerReset className="h-4 w-4" />} label="Time" value={coverage.hasTemporalPreview ? "PREVIEW" : "NOT ENABLED"} />
             <TwinMetric icon={<Gauge className="h-4 w-4" />} label="Engine" value={engineLabel(String(experiment.engineType))} />
-            <TwinMetric icon={<FastForward className="h-4 w-4" />} label="Frame" value={`${frameIndex + 1}/${frames.length}`} />
+            <TwinMetric icon={<FastForward className="h-4 w-4" />} label="Hardware" value="NOT CONNECTED" />
           </div>
         </aside>
       </div>
@@ -490,7 +523,7 @@ export default function UniversalDigitalTwin({ experiment }: Props) {
       <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#070C13] px-5 py-4 sm:px-6">
         <CircleDot className="h-4 w-4 text-emerald-300" />
         <span className="text-xs text-slate-400">
-          Every catalogue experiment now has a universal 3D representation and a 4D replay layer. Specialized core hardware geometry remains exclusive to the original eight circuit labs.
+          Capability status is catalogue-driven. Workflow previews do not represent validated physical measurements, live telemetry, or hardware-connected digital twins.
         </span>
       </div>
     </section>
