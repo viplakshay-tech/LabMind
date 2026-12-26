@@ -196,8 +196,8 @@ export async function POST(request: Request) {
       keyFindings: cleanText(item.keyFindings, 1200),
       limitations: cleanText(item.limitations, 1000),
       relevanceNotes: cleanText(item.relevanceNotes, 1000),
-      verification: "researcher-verified",
-      screeningStatus: "include",
+      verification: "researcher-verified" as const,
+      screeningStatus: "include" as const,
     }))
     .filter((citation) => citation.id && citation.title);
 
