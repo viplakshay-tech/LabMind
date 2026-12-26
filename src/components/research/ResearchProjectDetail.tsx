@@ -1379,7 +1379,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                       AI-assisted gap exploration
                     </div>
                     <p className="mt-1 text-xs leading-5 text-slate-500">
-                      Compares only references that are both researcher-verified and included in this project's literature review.
+                      Compares only references that are both researcher-verified and included in this project&apos;s literature review.
                       Eligible sources: {project.citations.filter((citation) => citation.verification === "researcher-verified" && citation.screeningStatus === "include").length}.
                     </p>
                   </div>
