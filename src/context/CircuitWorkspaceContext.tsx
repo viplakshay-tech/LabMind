@@ -103,7 +103,7 @@ function circuitWorkspaceReducer(
       return {
         ...state,
         inputs,
-        eventLabel: \`\${action.name} switched \${normalizedValue === 1 ? "ON" : "OFF"}\`,
+        eventLabel: `${action.name} switched ${normalizedValue === 1 ? "ON" : "OFF"}`,
         ...recompute(state.experiment, inputs, state.faults),
       };
     }
@@ -118,8 +118,8 @@ function circuitWorkspaceReducer(
         ...state,
         faults,
         eventLabel: exists
-          ? \`Fault removed · \${action.fault.target}\`
-          : \`Fault injected · \${action.fault.target}\`,
+          ? `Fault removed · ${action.fault.target}`
+          : `Fault injected · ${action.fault.target}`,
         ...recompute(state.experiment, state.inputs, faults),
       };
     }
@@ -212,7 +212,7 @@ export function CircuitWorkspaceProvider({
   const [historyHydrated, setHistoryHydrated] = useState(false);
   const [selectedHistoryIndex, setSelectedHistoryIndex] = useState<number | null>(null);
 
-  const historyStorageKey = \`labmind.circuit-history.v1:\${experiment.id}\`;
+  const historyStorageKey = `labmind.circuit-history.v1:${experiment.id}`;
 
   useEffect(() => {
     setHistory([]);
