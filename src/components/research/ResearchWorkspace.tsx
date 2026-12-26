@@ -34,6 +34,8 @@ import {
   type ResearchProjectStatus,
 } from "@/lib/research/researchTypes";
 
+import ResearchAccountPanel from "@/components/research/ResearchAccountPanel";
+
 const STORAGE_KEY = "labmind.research-projects.v1";
 
 const MODE_LABELS: Record<ResearchMode, string> = {
@@ -206,6 +208,8 @@ export default function ResearchWorkspace() {
             </div>
           </div>
         </section>
+
+        <ResearchAccountPanel />
 
         <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Projects" value={projects.length} detail="Research records in this browser" icon={BookOpen} />
