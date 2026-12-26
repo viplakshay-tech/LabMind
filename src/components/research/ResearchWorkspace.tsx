@@ -145,6 +145,23 @@ export default function ResearchWorkspace() {
     );
   }
 
+  function mergeCloudProjects(cloudProjects: ResearchProject[]) {
+    setProjects((current) => {
+      const merged = new Map(
+        current.map((project) => [project.id, project] as const),
+      );
+
+      for (const cloudProject of cloudProjects) {
+        merged.set(cloudProject.id, normalizeResearchProject(cloudProject));
+      }
+
+      return [...merged.values()].sort(
+        (a, b) =>
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      );
+    });
+  }
+
   function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.title.trim() || !draft.researchQuestion.trim()) return;
@@ -209,7 +226,7 @@ export default function ResearchWorkspace() {
           </div>
         </section>
 
-        <ResearchAccountPanel />
+        <ResearchAccountPanel localProjects={projects} onRestoreCloudProjects={mergeCloudProjects} />
 
         <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Projects" value={projects.length} detail="Research records in this browser" icon={BookOpen} />
