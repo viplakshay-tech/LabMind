@@ -16,6 +16,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  database-migrations:
+    name: Apply migrations and verify RLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: labmind_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d labmind_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: labmind_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Bootstrap minimal Supabase Auth test contract
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid
+          LANGUAGE sql STABLE
+          AS $ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+          GRANT USAGE ON SCHEMA public, auth TO anon, authenticated;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
+          SQL
+      - name: Apply every research migration
+        run: |
+          for migration in $(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort); do
+            echo "Applying ${migration}"
+            psql -v ON_ERROR_STOP=1 -f "${migration}"
+          done
+      - name: Grant Supabase-style test role table access
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated;
+          SQL
+      - name: Verify research RLS boundaries and tenant integrity
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/research_rls_smoke.sql
   quality:
     name: Lint, type-check and production build
     runs-on: ubuntu-latest
