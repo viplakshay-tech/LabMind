@@ -42,7 +42,7 @@ This document separates committed code, isolated CI verification, and hosted inf
 ### CI verification
 
 - GitHub Actions runs ESLint, TypeScript validation, a Next.js production build, all SQL migrations against an isolated PostgreSQL 17 service, and RLS/tenant-integrity smoke tests.
-- CI reports all npm advisories and production-only advisories separately, applies semver-compatible npm security fixes without `--force`, requires no moderate-or-higher production advisories and no high/critical advisory in the full tree, then commits the refreshed lockfile only after lint, type-check, and build pass. The Next.js runtime and matching ESLint config are pinned to 16.5.3.
+- CI reports all npm advisories and production-only advisories separately, applies semver-compatible npm security fixes without `--force`, requires no moderate-or-higher production advisories and no high/critical advisory in the full tree, then commits the refreshed lockfile only after lint, type-check, and build pass. On 2026-12-27, the completed audit reported zero vulnerabilities in both the full and production dependency trees. The Next.js runtime and matching ESLint config are pinned to 16.5.3.
 - A green CI run validates the checked-out code and isolated PostgreSQL schema only. It does not connect to or validate a hosted Supabase project.
 
 ## Not yet deployed, connected, or complete
@@ -75,7 +75,7 @@ This document separates committed code, isolated CI verification, and hosted inf
 
 ## Deployment guardrails
 
-- Keep the current PR in draft until the audit findings and code review are addressed.
+- Keep the current PR in draft pending final review and explicit approval before merging.
 - Do not apply migrations to a hosted project until its development identity and remote migration history are verified.
 - Never commit service-role keys, database passwords, access tokens, or real local environment files.
 - Do not claim cloud synchronization, dataset binary storage, or physical hardware connectivity until those paths are implemented and tested.
