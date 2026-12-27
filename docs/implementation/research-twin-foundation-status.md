@@ -42,7 +42,7 @@ This document separates committed code, isolated CI verification, and hosted inf
 ### CI verification
 
 - GitHub Actions runs ESLint, TypeScript validation, a Next.js production build, all SQL migrations against an isolated PostgreSQL 17 service, and RLS/tenant-integrity smoke tests.
-- A dependency-audit diagnostic reports all npm advisories and production-only advisories separately. It is intentionally non-blocking until the exact affected packages and safe remediations are reviewed.
+- CI reports all npm advisories and production-only advisories separately, applies semver-compatible npm security fixes without `--force`, requires no moderate-or-higher production advisories and no high/critical advisory in the full tree, then commits the refreshed lockfile only after lint, type-check, and build pass. The Next.js runtime and matching ESLint config are pinned to 16.5.3.
 - A green CI run validates the checked-out code and isolated PostgreSQL schema only. It does not connect to or validate a hosted Supabase project.
 
 ## Not yet deployed, connected, or complete
@@ -61,7 +61,7 @@ This document separates committed code, isolated CI verification, and hosted inf
 
 ## Next implementation sequence
 
-1. Review the new CI audit report, distinguish production advisories from development-only findings, and remediate only confirmed issues with compatible package updates. Do not apply forced bulk upgrades.
+1. Keep the dependency audit gates green. Review any remaining advisories individually; CI applies only semver-compatible fixes without forced major upgrades.
 2. Identify the exact LabMind development/staging Supabase project in the dashboard. Verify its project name, ref, and environment before creating local CLI config or linking it.
 3. Inspect remote migration history and perform a dry-run against that confirmed development project. Reconcile any pre-existing manual schema changes before considering an apply.
 4. Exercise sign-in/sign-up, institution creation, backup, restore, tenant isolation, and role boundaries with test accounts in development. Do not use production data for these tests.

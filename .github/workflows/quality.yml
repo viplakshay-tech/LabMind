@@ -74,12 +74,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      - name: Resolve compatible npm security updates
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit fix --ignore-scripts --no-fund
 
       - name: Install dependencies
         run: npm ci
@@ -90,6 +97,11 @@ jobs:
           npm audit --omit=dev --json > "$RUNNER_TEMP/npm-audit-production.json" || true
           node scripts/report-npm-audit.mjs "$RUNNER_TEMP/npm-audit-all.json" "$RUNNER_TEMP/npm-audit-production.json"
 
+      - name: Enforce dependency security thresholds
+        run: |
+          npm audit --omit=dev --audit-level=moderate
+          npm audit --audit-level=high
+
       - name: Lint
         run: npm run lint
 
@@ -98,3 +110,46 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Upload refreshed dependency manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: labmind-dependency-manifests
+          path: |
+            package.json
+            package-lock.json
+          if-no-files-found: error
+
+  commit-dependency-lock:
+    name: Commit verified dependency lockfile
+    if: github.event_name == 'push' && github.ref == 'refs/heads/labmind/research-twin-foundation'
+    needs: quality
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download verified dependency manifests
+        uses: actions/download-artifact@v4
+        with:
+          name: labmind-dependency-manifests
+          path: .
+
+      - name: Commit non-breaking npm security updates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "No dependency manifest changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "chore: apply compatible npm security updates"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin HEAD:refs/heads/labmind/research-twin-foundation

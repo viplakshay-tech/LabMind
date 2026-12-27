@@ -543,7 +543,8 @@ export default function ResearchAccountPanel({
           </div>
 
           {institutions.length > 0 ? (
-            <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
+            <>
+              <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
               <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-cyan-300">
                 <Building2 className="h-4 w-4" />
                 Active institution
@@ -591,8 +592,9 @@ export default function ResearchAccountPanel({
                   Backup is a one-time, repeatable upload of the current browser records. Edits are not automatically synchronized; run backup again after local changes.
                 </p>
               </div>
-            </div>
-            <ResearchCollaborationManager institutionId={activeInstitutionId} />
+              </div>
+              <ResearchCollaborationManager institutionId={activeInstitutionId} />
+            </>
           ) : (
             <form onSubmit={handleCreateInstitution} className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
               <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-cyan-300">
