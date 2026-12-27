@@ -1,8 +1,8 @@
 # Research + Digital Twin Foundation — implementation status
 
-Branch: labmind/research-twin-foundation
+Branch: `labmind/research-twin-foundation`
 
-This status separates committed code from deployed infrastructure. A migration file or UI screen does not mean a feature is cloud-connected or production-ready.
+This document separates committed code, isolated CI verification, and hosted infrastructure. A migration file or UI screen does not mean a feature is cloud-connected or production-ready.
 
 ## Implemented in this branch
 
@@ -10,55 +10,71 @@ This status separates committed code from deployed infrastructure. A migration f
 
 - Research project creation and a 13-stage, researcher-controlled lifecycle.
 - Crossref bibliographic metadata discovery and project import.
-- Manual citation records, source-verification state, method/findings/limitations notes, and inclusion/exclusion screening with rationale.
+- Manual citation records, source-verification state, methods/findings/limitations notes, and inclusion/exclusion screening with rationale.
 - Source-linked candidate research gaps and researcher review notes.
-- Methodology and experiment-design records with version, approach, variables, controls, procedure, assumptions, and limitations.
+- Versioned methodology and experiment-design records with approach, variables, controls, procedure, assumptions, and limitations.
 - Dataset provenance register.
 - Evidence provenance types: observed, simulated, calculated, estimated, predicted, and AI-generated.
-- Separate researcher review and technical validation fields.
+- Separate researcher review and technical-validation fields.
 - Links from experiment workspaces to research projects.
-- Import of saved experiment runs and core circuit-state snapshots into project evidence with origin and captured payload retained.
-- Markdown report and JSON export.
-- Supabase Auth sign-in/sign-up, active institution selection, and first-institution creation with an explicit project-ref confirmation guard.
-- One-time, repeatable manual backup and restore of local research projects to/from a selected institution; creator/linker provenance is preserved on repeated backups.
-- Source-grounded AI research-gap suggestions. The endpoint requires an authenticated Supabase session, accepts only references marked researcher-verified and included, whitelists source IDs, and creates provisional ai-suggested candidates only when the researcher chooses to save them.
+- Deliberate import of saved experiment runs and core circuit-state snapshots into project evidence, preserving origin and captured payload.
+- Markdown research report and JSON export.
+- Source-grounded AI research-gap suggestions. The endpoint requires a valid Supabase Auth access token, constrains request size and source count, validates returned source IDs against the submitted whitelist, and saves nothing until the researcher explicitly selects a candidate.
+- The browser-local project record determines which references are marked researcher-verified and included before the UI submits them. The server does not independently verify DOI/publisher records or the browser-local screening decision; Crossref supplies metadata, not proof of source validity.
+- Supabase Auth sign-in/sign-up, active institution selection, and first-institution creation with a visible development-project confirmation guard.
+- Explicit, one-time manual backup and restore of local research projects to/from a selected institution using the signed-in user's RLS-scoped client. Repeated backup preserves existing creator/linker identities and dataset storage metadata; backup does not delete remote rows.
 
 ### Digital Twin foundation
 
-- Capability coverage is explicit; 3D previews and temporal workflow previews are not represented as universally available digital twins.
-- The eight original digital circuit workspaces record distinct input/output/fault states.
-- The same software logic state drives the 3D circuit scene, telemetry, and 4D replay.
-- Historical circuit frames are read-only; return to Live before making changes.
-- Generic workspace outputs are preserved as local run history and conservatively classified as estimates.
+- Capability coverage is explicit. Procedural 3D scenes and generic temporal workflow previews are not presented as experiment-specific state-linked twins.
+- Eight original digital-electronics circuit workspaces record distinct logic input/output/fault states.
+- The same software logic state drives each supported circuit's 3D scene, telemetry view, and 4D state replay.
+- Historical circuit frames are read-only; return to Live before editing.
+- Generic non-core workspace outputs remain local run history and are conservatively classified as estimates.
+- No physical device or live hardware telemetry is claimed to be connected.
 
-### Supabase schema foundation
+### Supabase schema and access control
 
-- Eight migration files cover institutions, active memberships, project collaboration, citations, literature screening, datasets, evidence provenance, research-gap candidates, methodology records, experiment links, review-state separation, and project/dataset tenant integrity.
-- Row-level policies restrict institution and project access and protect elevated membership roles.
-- .env.example gives safe placeholder names; real values belong only in local .env.local.
+- Eight migrations cover institutions, memberships, research projects and collaborators, citations and screening, datasets, evidence, gap candidates, methodology, experiment links, review-state separation, same-project dataset integrity, and immutable creator/linker/tenant provenance.
+- Explicit table grants are separate from row-level security policies. Anonymous research-table access is revoked; authenticated access remains subject to RLS.
+- PostgreSQL smoke tests cover tenant isolation, suspended memberships, role escalation boundaries, immutable authorship/identity fields, and same-project evidence/dataset references.
 
-## Not yet deployed or connected
+### CI verification
 
-- No Supabase project has been linked or identified from the repository; actual Auth and backup/restore behavior has not been verified against a LabMind development project.
-- No migrations have been applied to a Supabase project.
-- Manual authenticated research backup/restore is implemented, but automatic/background sync, conflict resolution, deletion propagation, and offline sync are not implemented.
-- Browser-local projects and experiment histories do not sync between users or devices.
-- Institution sign-up/selection/creation is implemented; invitations, administration UI, and persistent project collaboration management are not implemented.
-- Dataset binary upload, private Storage, checksum verification, and retention controls are not implemented.
-- Crossref gives metadata, not full text or source verification.
-- AI gap suggestions are integrated as a provisional, source-ID-whitelisted workflow; only researcher-verified included sources are supplied, and saving a suggestion creates an ai-suggested candidate requiring human review.
+- GitHub Actions runs ESLint, TypeScript validation, a Next.js production build, all SQL migrations against an isolated PostgreSQL 17 service, and RLS/tenant-integrity smoke tests.
+- A dependency-audit diagnostic reports all npm advisories and production-only advisories separately. It is intentionally non-blocking until the exact affected packages and safe remediations are reviewed.
+- A green CI run validates the checked-out code and isolated PostgreSQL schema only. It does not connect to or validate a hosted Supabase project.
+
+## Not yet deployed, connected, or complete
+
+- No LabMind development Supabase project has been identified or linked from the repository. A separate project is suspected, but its project ref is unconfirmed.
+- No migration has been applied to any hosted Supabase project. Auth, institution creation, and backup/restore have not been exercised against the actual development project.
+- The development-project checkbox is a deliberate user confirmation; it cannot independently prove that the configured endpoint is development rather than production.
+- Research projects and experiment histories remain browser-local until a user explicitly performs backup/restore. There is no automatic/background sync, offline synchronization, conflict resolution, or deletion propagation.
+- A project backup consists of multiple authenticated database requests rather than one cross-table transaction. A failure can leave some records saved; repeatable backup is designed to allow the user to retry, but this is not atomic project-wide backup.
+- Invitations, full institution administration, and persistent project-collaboration management UI are not implemented.
+- Dataset binary upload, private Supabase Storage, signed-download/access flows, checksum verification, and retention controls are not implemented.
+- Crossref provides bibliographic metadata, not guaranteed full text or independent source verification.
+- AI-generated research gaps remain provisional hypotheses. They are not novelty claims or verified discoveries, and require researcher review.
 - Generic non-core 3D scenes remain procedural previews, not experiment-specific state-synchronized twins.
-- No physical hardware adapters or live telemetry are connected.
-- CI is configured, but a green lint/type-check/build result is not claimed until a completed run confirms it.
+- No physical device adapters or live telemetry are connected.
 
 ## Next implementation sequence
 
-1. Complete lint, TypeScript, and production-build checks.
-2. Identify and link a dedicated development Supabase project; review migration history and dry-run all eight migrations before applying them.
-3. Test tenant isolation and role escalation in development.
-4. Implement an authenticated Supabase persistence adapter and institution onboarding.
-5. Add private dataset storage and server-side access checks.
-6. Add source-grounded AI gap suggestions; all generated candidates must retain ai-suggested origin and require human review.
-7. Persist approved experiment run records with immutable source/method versions.
-8. Expand state-linked 3D/4D twin support per experiment only where a verified model/state contract exists.
-9. Add physical device adapters only when real hardware and its telemetry protocol are available for testing.
+1. Review the new CI audit report, distinguish production advisories from development-only findings, and remediate only confirmed issues with compatible package updates. Do not apply forced bulk upgrades.
+2. Identify the exact LabMind development/staging Supabase project in the dashboard. Verify its project name, ref, and environment before creating local CLI config or linking it.
+3. Inspect remote migration history and perform a dry-run against that confirmed development project. Reconcile any pre-existing manual schema changes before considering an apply.
+4. Exercise sign-in/sign-up, institution creation, backup, restore, tenant isolation, and role boundaries with test accounts in development. Do not use production data for these tests.
+5. Add institution invitations, administration, and project-collaboration management with least-privilege role changes and corresponding RLS tests.
+6. Design and implement private dataset storage, upload size/type limits, checksum verification, signed access, and retention controls.
+7. Decide and implement shared research/experiment persistence, including explicit sync semantics and conflict handling, before claiming cross-device collaboration.
+8. Persist approved experiment runs with immutable experiment, method, parameter, and model versions; preserve evidence provenance and technical-validation status.
+9. Expand state-linked 3D/4D coverage only when an experiment has a verified state contract and a corresponding testable model.
+10. Add physical device adapters only when the actual hardware, protocol, and test environment are available.
+
+## Deployment guardrails
+
+- Keep the current PR in draft until the audit findings and code review are addressed.
+- Do not apply migrations to a hosted project until its development identity and remote migration history are verified.
+- Never commit service-role keys, database passwords, access tokens, or real local environment files.
+- Do not claim cloud synchronization, dataset binary storage, or physical hardware connectivity until those paths are implemented and tested.
