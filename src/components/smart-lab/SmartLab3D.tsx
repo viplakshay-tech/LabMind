@@ -6,8 +6,9 @@ import {
   PerspectiveCamera,
   Text,
 } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { Clock3, History, Pause, Play, Radio, StepBack, StepForward } from "lucide-react";
 
 import { useCircuitWorkspace } from "@/context/CircuitWorkspaceContext";
 import {
@@ -898,6 +899,496 @@ function MultiplexerScene({
   );
 }
 
+/* ================================================================== */
+/*  EXPERIMENT SCENE 5: 1:4 DEMULTIPLEXER                              */
+/* ================================================================== */
+function DemultiplexerScene({
+  inputs,
+  outputs,
+  onToggle,
+}: {
+  inputs: Record<string, number>;
+  outputs: Record<string, number>;
+  onToggle: (name: string) => void;
+}) {
+  const data = inputs.D ?? 0;
+  const s1 = inputs.S1 ?? 0;
+  const s0 = inputs.S0 ?? 0;
+  const outputNames = ["Y0", "Y1", "Y2", "Y3"];
+
+  return (
+    <>
+      <SceneTitle>1:4 DEMULTIPLEXER · VIRTUAL HARDWARE LAB</SceneTitle>
+      <VirtualBreadboard />
+      <RailMarker position={[-2.5, 0.16, -1.02]} text="+5V" color="#fca5a5" />
+      <RailMarker position={[-2.5, 0.16, 1.02]} text="GND" color="#93c5fd" />
+
+      <VirtualSwitch
+        position={[-2.2, 0.55, -1.18]}
+        value={data}
+        label={`D = ${data}`}
+        onToggle={() => onToggle("D")}
+      />
+      <VirtualSwitch
+        position={[-1.15, 0.55, -1.18]}
+        value={s1}
+        label={`S1 = ${s1}`}
+        onToggle={() => onToggle("S1")}
+      />
+      <VirtualSwitch
+        position={[-0.2, 0.55, -1.18]}
+        value={s0}
+        label={`S0 = ${s0}`}
+        onToggle={() => onToggle("S0")}
+      />
+
+      <VirtualResistor position={[-1.75, 0.42, -0.52]} label="220Ω" active={data === 1} />
+      <VirtualResistor position={[-0.7, 0.42, -0.52]} label="220Ω" active={s1 === 1} />
+      <VirtualResistor position={[0.25, 0.42, -0.52]} label="220Ω" active={s0 === 1} />
+
+      <VirtualDipIc
+        position={[0.65, 0.55, 0.12]}
+        partNumber="7400"
+        description="NAND DECODE / ROUTING"
+      />
+      <VirtualDipIc
+        position={[0.65, 0.55, 0.78]}
+        partNumber="7404"
+        description="SELECT LINE INVERSION"
+      />
+
+      <SignalWire
+        start={[-1.95, 0.55, -0.98]}
+        end={[-0.05, 0.55, 0.0]}
+        active={data === 1}
+        color="#ef4444"
+      />
+      <SignalWire
+        start={[-0.9, 0.55, -0.98]}
+        end={[0.1, 0.55, 0.35]}
+        active={s1 === 1}
+        color="#a855f7"
+      />
+      <SignalWire
+        start={[0.05, 0.55, -0.98]}
+        end={[0.2, 0.55, 0.62]}
+        active={s0 === 1}
+        color="#ec4899"
+      />
+
+      {outputNames.map((name, index) => {
+        const y = -0.72 + index * 0.48;
+        const value = outputs[name] ?? 0;
+        return (
+          <group key={name}>
+            <SignalWire
+              start={[1.4, 0.55, 0.12]}
+              end={[1.68, 0.55, y]}
+              active={value === 1}
+              color={["#22c55e", "#eab308", "#f97316", "#a855f7"][index]}
+            />
+            <VirtualResistor
+              position={[1.72, 0.48, y]}
+              label="220Ω"
+              active={value === 1}
+            />
+            <VirtualLed
+              position={[2.12, 0.6, y]}
+              active={value === 1}
+              label={`${name} = ${value}`}
+            />
+          </group>
+        );
+      })}
+
+      <Text
+        position={[-2.05, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        DATA + SELECT
+      </Text>
+      <Text
+        position={[1.45, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        ONE ACTIVE OUTPUT
+      </Text>
+    </>
+  );
+}
+
+/* ================================================================== */
+/*  EXPERIMENT SCENE 6: 2:4 DECODER                                    */
+/* ================================================================== */
+function DecoderScene({
+  inputs,
+  outputs,
+  onToggle,
+}: {
+  inputs: Record<string, number>;
+  outputs: Record<string, number>;
+  onToggle: (name: string) => void;
+}) {
+  const a1 = inputs.A1 ?? 0;
+  const a0 = inputs.A0 ?? 0;
+  const en = inputs.EN ?? 0;
+  const outputNames = ["Y0", "Y1", "Y2", "Y3"];
+
+  return (
+    <>
+      <SceneTitle>2:4 DECODER · VIRTUAL HARDWARE LAB</SceneTitle>
+      <VirtualBreadboard />
+      <RailMarker position={[-2.5, 0.16, -1.02]} text="+5V" color="#fca5a5" />
+      <RailMarker position={[-2.5, 0.16, 1.02]} text="GND" color="#93c5fd" />
+
+      <VirtualSwitch
+        position={[-2.05, 0.55, -1.18]}
+        value={a1}
+        label={`A1 = ${a1}`}
+        onToggle={() => onToggle("A1")}
+      />
+      <VirtualSwitch
+        position={[-1.05, 0.55, -1.18]}
+        value={a0}
+        label={`A0 = ${a0}`}
+        onToggle={() => onToggle("A0")}
+      />
+      <VirtualResistor position={[-1.65, 0.42, -0.52]} label="220Ω" active={a1 === 1} />
+      <VirtualResistor position={[-0.7, 0.42, -0.52]} label="220Ω" active={a0 === 1} />
+      <VirtualSwitch
+        position={[-0.05, 0.55, -1.18]}
+        value={en}
+        label={`EN = ${en}`}
+        onToggle={() => onToggle("EN")}
+      />
+
+      <VirtualDipIc
+        position={[0.0, 0.55, -0.28]}
+        partNumber="7404"
+        description="INPUT INVERTER"
+      />
+      <VirtualDipIc
+        position={[0.0, 0.55, 0.65]}
+        partNumber="7408"
+        description="OUTPUT DECODE LOGIC"
+      />
+
+      <SignalWire
+        start={[-1.78, 0.55, -0.98]}
+        end={[-0.72, 0.55, -0.2]}
+        active={a1 === 1}
+        color="#ef4444"
+      />
+      <SignalWire
+        start={[-0.82, 0.55, -0.98]}
+        end={[-0.32, 0.55, 0.42]}
+        active={a0 === 1}
+        color="#3b82f6"
+      />
+      <VirtualWire
+        start={[-0.72, 0.48, -0.2]}
+        end={[-0.72, 0.48, 0.62]}
+        active={a1 === 1}
+      />
+      <VirtualWire
+        start={[-0.32, 0.48, 0.42]}
+        end={[-0.32, 0.48, 1.0]}
+        active={a0 === 1}
+      />
+
+      {outputNames.map((name, index) => {
+        const value = outputs[name] ?? 0;
+        const y = -0.72 + index * 0.48;
+        return (
+          <group key={name}>
+            <SignalWire
+              start={[0.78, 0.55, 0.65]}
+              end={[1.55, 0.55, y]}
+              active={value === 1}
+              color={["#22c55e", "#eab308", "#f97316", "#a855f7"][index]}
+            />
+            <VirtualResistor
+              position={[1.65, 0.48, y]}
+              label="220Ω"
+              active={value === 1}
+            />
+            <VirtualLed
+              position={[2.05, 0.6, y]}
+              active={value === 1}
+              label={`${name} = ${value}`}
+            />
+          </group>
+        );
+      })}
+
+      <Text
+        position={[-1.9, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        A1 / A0 ADDRESS
+      </Text>
+      <Text
+        position={[1.45, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        ONE-HOT OUTPUT
+      </Text>
+    </>
+  );
+}
+
+/* ================================================================== */
+/*  EXPERIMENT SCENE 7: 4:2 ENCODER                                    */
+/* ================================================================== */
+function EncoderScene({
+  inputs,
+  outputs,
+  onToggle,
+}: {
+  inputs: Record<string, number>;
+  outputs: Record<string, number>;
+  onToggle: (name: string) => void;
+}) {
+  const inputNames = ["I0", "I1", "I2", "I3"];
+  const outputNames = ["A1", "A0"];
+
+  return (
+    <>
+      <SceneTitle>4:2 ENCODER · VIRTUAL HARDWARE LAB</SceneTitle>
+      <VirtualBreadboard />
+      <RailMarker position={[-2.5, 0.16, -1.02]} text="+5V" color="#fca5a5" />
+      <RailMarker position={[-2.5, 0.16, 1.02]} text="GND" color="#93c5fd" />
+
+      {inputNames.map((name, index) => {
+        const value = inputs[name] ?? 0;
+        return (
+          <group key={name}>
+            <VirtualSwitch
+              position={[-2.1, 0.55, -0.82 + index * 0.55]}
+              value={value}
+              label={`${name} = ${value}`}
+              onToggle={() => onToggle(name)}
+            />
+            <VirtualResistor
+              position={[-1.65, 0.42, -0.42 + index * 0.55]}
+              label="220Ω"
+              active={value === 1}
+            />
+            <SignalWire
+              start={[-1.8, 0.55, -0.76 + index * 0.55]}
+              end={[-0.4, 0.55, -0.55 + index * 0.36]}
+              active={value === 1}
+              color={["#ef4444", "#3b82f6", "#22c55e", "#eab308"][index]}
+            />
+          </group>
+        );
+      })}
+
+      <VirtualDipIc
+        position={[0.25, 0.55, -0.15]}
+        partNumber="7432"
+        description="OR COMBINATION LOGIC"
+      />
+      <VirtualDipIc
+        position={[0.25, 0.55, 0.72]}
+        partNumber="7404"
+        description="ENCODE / INVERT PATH"
+      />
+
+      {outputNames.map((name, index) => {
+        const value = outputs[name] ?? 0;
+        const y = index === 0 ? -0.15 : 0.72;
+        return (
+          <group key={name}>
+            <SignalWire
+              start={[0.98, 0.55, y]}
+              end={[1.55, 0.55, y]}
+              active={value === 1}
+              color={index === 0 ? "#a855f7" : "#ec4899"}
+            />
+            <VirtualResistor
+              position={[1.62, 0.48, y]}
+              label="220Ω"
+              active={value === 1}
+            />
+            <VirtualLed
+              position={[2.02, 0.6, y]}
+              active={value === 1}
+              label={`${name} = ${value}`}
+            />
+          </group>
+        );
+      })}
+
+      <Text
+        position={[-2.0, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        ONE-HOT INPUTS
+      </Text>
+      <Text
+        position={[1.35, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        2-BIT CODE
+      </Text>
+    </>
+  );
+}
+
+/* ================================================================== */
+/*  EXPERIMENT SCENE 8: SR FLIP-FLOP                                   */
+/* ================================================================== */
+function SrFlipFlopScene({
+  inputs,
+  outputs,
+  onToggle,
+}: {
+  inputs: Record<string, number>;
+  outputs: Record<string, number>;
+  onToggle: (name: string) => void;
+}) {
+  const s = inputs.S ?? 0;
+  const r = inputs.R ?? 0;
+  const q = outputs.Q ?? 0;
+  const qbar = outputs.Qbar ?? 0;
+
+  return (
+    <>
+      <SceneTitle>SR FLIP-FLOP · VIRTUAL HARDWARE LAB</SceneTitle>
+      <VirtualBreadboard />
+      <RailMarker position={[-2.5, 0.16, -1.02]} text="+5V" color="#fca5a5" />
+      <RailMarker position={[-2.5, 0.16, 1.02]} text="GND" color="#93c5fd" />
+
+      <VirtualSwitch
+        position={[-2.0, 0.55, -0.95]}
+        value={s}
+        label={`S = ${s}`}
+        onToggle={() => onToggle("S")}
+      />
+      <VirtualSwitch
+        position={[-1.0, 0.55, 0.85]}
+        value={r}
+        label={`R = ${r}`}
+        onToggle={() => onToggle("R")}
+      />
+
+      <VirtualResistor position={[-1.5, 0.42, -0.45]} label="220Ω" active={s === 1} />
+      <VirtualResistor position={[-0.55, 0.42, 0.45]} label="220Ω" active={r === 1} />
+
+      <VirtualDipIc
+        position={[0.1, 0.55, -0.42]}
+        partNumber="7400"
+        description="NAND LATCH · Q"
+      />
+      <VirtualDipIc
+        position={[0.1, 0.55, 0.55]}
+        partNumber="7400"
+        description="NAND LATCH · QBAR"
+      />
+
+      <SignalWire
+        start={[-1.8, 0.55, -0.78]}
+        end={[-0.55, 0.55, -0.32]}
+        active={s === 1}
+        color="#ef4444"
+      />
+      <SignalWire
+        start={[-0.82, 0.55, 0.72]}
+        end={[-0.55, 0.55, 0.52]}
+        active={r === 1}
+        color="#3b82f6"
+      />
+
+      {/* Cross-coupled feedback paths */}
+      <SignalWire
+        start={[0.84, 0.55, -0.42]}
+        end={[-0.28, 0.55, 0.38]}
+        active={q === 1}
+        color="#22c55e"
+      />
+      <SignalWire
+        start={[0.84, 0.55, 0.55]}
+        end={[-0.28, 0.55, -0.25]}
+        active={qbar === 1}
+        color="#a855f7"
+      />
+
+      <SignalWire
+        start={[0.84, 0.55, -0.42]}
+        end={[1.45, 0.55, -0.42]}
+        active={q === 1}
+        color="#22c55e"
+      />
+      <SignalWire
+        start={[0.84, 0.55, 0.55]}
+        end={[1.45, 0.55, 0.55]}
+        active={qbar === 1}
+        color="#a855f7"
+      />
+
+      <VirtualResistor position={[1.5, 0.48, -0.42]} label="220Ω" active={q === 1} />
+      <VirtualResistor position={[1.5, 0.48, 0.55]} label="220Ω" active={qbar === 1} />
+
+      <VirtualLed
+        position={[1.95, 0.6, -0.42]}
+        active={q === 1}
+        label={`Q = ${q}`}
+      />
+      <VirtualLed
+        position={[1.95, 0.6, 0.55]}
+        active={qbar === 1}
+        label={`QBAR = ${qbar}`}
+      />
+
+      <Text
+        position={[-1.95, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        SET / RESET
+      </Text>
+      <Text
+        position={[0.95, 0.18, 1.0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        fontSize={0.07}
+        color="#64748b"
+        anchorX="left"
+        anchorY="middle"
+      >
+        CROSS-COUPLED LATCH
+      </Text>
+    </>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Workbench Surface beneath the Breadboard                          */
 /* ------------------------------------------------------------------ */
@@ -981,6 +1472,38 @@ function CircuitScene({
         />
       )}
 
+      {experimentId === "1-4-demultiplexer" && (
+        <DemultiplexerScene
+          inputs={inputs}
+          outputs={outputs}
+          onToggle={onToggle}
+        />
+      )}
+
+      {experimentId === "2-4-decoder" && (
+        <DecoderScene
+          inputs={inputs}
+          outputs={outputs}
+          onToggle={onToggle}
+        />
+      )}
+
+      {experimentId === "4-2-encoder" && (
+        <EncoderScene
+          inputs={inputs}
+          outputs={outputs}
+          onToggle={onToggle}
+        />
+      )}
+
+      {experimentId === "sr-flip-flop" && (
+        <SrFlipFlopScene
+          inputs={inputs}
+          outputs={outputs}
+          onToggle={onToggle}
+        />
+      )}
+
       <OrbitControls
         enablePan
         enableZoom
@@ -1000,8 +1523,9 @@ function CircuitScene({
 export default function SmartLab3D() {
   const {
     experiment,
-    inputs,
-    observedOutputs,
+    displayInputs,
+    displayOutputs,
+    selectedHistoryIndex,
     inputNames,
     outputNames,
     setInput,
@@ -1009,7 +1533,8 @@ export default function SmartLab3D() {
   } = useCircuitWorkspace();
 
   const toggleInput = (name: string) => {
-    const current = inputs[name] ?? 0;
+    if (selectedHistoryIndex !== null) return;
+    const current = displayInputs[name] ?? 0;
     setInput(name, current === 1 ? 0 : 1);
   };
 
@@ -1029,19 +1554,25 @@ export default function SmartLab3D() {
 
             <CircuitScene
               experimentId={experiment?.id ?? ""}
-              inputs={inputs}
-              outputs={observedOutputs}
+              inputs={displayInputs}
+              outputs={displayOutputs}
               onToggle={toggleInput}
             />
           </Canvas>
         </div>
+        <CircuitTemporalReplay />
       </div>
 
       {/* Control & Telemetry Sidebar */}
       <div className="space-y-4">
         <div className="lab-panel p-5">
-          <div className="lab-mono text-[10px] uppercase tracking-[0.18em] text-primary">
-            VIRTUAL HARDWARE
+          <div className="flex items-center justify-between gap-2">
+            <div className="lab-mono text-[10px] uppercase tracking-[0.18em] text-primary">
+              SOFTWARE CIRCUIT MODEL
+            </div>
+            <span className="rounded-full border border-cyan-400/20 bg-cyan-400/5 px-2 py-1 text-[9px] font-mono uppercase tracking-wider text-cyan-200">
+              {selectedHistoryIndex === null ? "LIVE STATE" : "4D REPLAY"}
+            </span>
           </div>
 
           <h2 className="mt-1 text-lg font-semibold text-white">
@@ -1058,7 +1589,7 @@ export default function SmartLab3D() {
                 <StateRow
                   key={name}
                   label={name}
-                  value={inputs[name] ?? 0}
+                  value={displayInputs[name] ?? 0}
                 />
               ))}
             </div>
@@ -1074,8 +1605,8 @@ export default function SmartLab3D() {
                 <StateRow
                   key={name}
                   label={name}
-                  value={observedOutputs[name] ?? 0}
-                  active={(observedOutputs[name] ?? 0) === 1}
+                  value={displayOutputs[name] ?? 0}
+                  active={(displayOutputs[name] ?? 0) === 1}
                 />
               ))}
             </div>
@@ -1084,7 +1615,8 @@ export default function SmartLab3D() {
           <button
             type="button"
             onClick={reset}
-            className="mt-5 w-full rounded-lg border border-slate-600/50 bg-slate-900/70 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-primary/50 hover:text-primary"
+            disabled={selectedHistoryIndex !== null}
+            className="mt-5 w-full rounded-lg border border-slate-600/50 bg-slate-900/70 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             Reset Circuit
           </button>
@@ -1092,17 +1624,197 @@ export default function SmartLab3D() {
 
         <div className="lab-panel p-5">
           <div className="lab-mono text-[10px] uppercase tracking-[0.18em] text-violet-300">
-            CYBER-PHYSICAL LAYER
+            SOFTWARE DIGITAL TWIN
           </div>
 
           <p className="mt-3 text-xs leading-6 text-slate-500">
-            The 3D laboratory represents the physical circuit layer with
-            virtual DIP ICs, breadboard connections, resistors, switches,
-            LEDs, and signal paths. The same simulation engine controls
-            every experiment.
+            The circuit logic model computes outputs from the selected input state,
+            and the 3D circuit scene is rendered from those same state variables.
+            Recorded states can be replayed through the scene over time. This is a
+            software-simulated twin; no physical board or live hardware telemetry
+            is connected.
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+
+
+function CircuitTemporalReplay() {
+  const {
+    history,
+    selectedHistoryIndex,
+    selectHistoryFrame,
+  } = useCircuitWorkspace();
+  const [playing, setPlaying] = useState(false);
+
+  const latestIndex = history.length - 1;
+  const activeIndex =
+    selectedHistoryIndex === null ? latestIndex : selectedHistoryIndex;
+  const activeSnapshot = activeIndex >= 0 ? history[activeIndex] : null;
+
+  useEffect(() => {
+    if (!playing || selectedHistoryIndex === null) return undefined;
+
+    const timer = window.setTimeout(() => {
+      const nextIndex = selectedHistoryIndex === null
+        ? 0
+        : selectedHistoryIndex + 1;
+
+      if (nextIndex > latestIndex) {
+        setPlaying(false);
+        return;
+      }
+
+      selectHistoryFrame(nextIndex);
+    }, 850);
+
+    return () => window.clearTimeout(timer);
+  }, [playing, selectedHistoryIndex, latestIndex, selectHistoryFrame]);
+
+  function play() {
+    if (history.length === 0) return;
+    if (selectedHistoryIndex === null || selectedHistoryIndex >= latestIndex) {
+      selectHistoryFrame(0);
+    }
+    setPlaying(true);
+  }
+
+  function step(direction: number) {
+    if (history.length === 0) return;
+    setPlaying(false);
+    const current = selectedHistoryIndex === null
+      ? history.length
+      : selectedHistoryIndex;
+    selectHistoryFrame(Math.max(0, Math.min(latestIndex, current + direction)));
+  }
+
+  return (
+    <div className="border-t border-slate-700/30 bg-[#070D18] p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-300">
+            <History className="h-4 w-4" />
+            4D circuit state history
+          </div>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Replay saved logic states. The circuit scene above follows each selected frame.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-full border border-emerald-400/15 bg-emerald-400/5 px-2.5 py-1.5 text-[9px] font-mono uppercase tracking-wider text-emerald-200">
+          <Radio className="h-3 w-3" />
+          Software simulation
+        </div>
+      </div>
+
+      {history.length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed border-slate-700 px-4 py-5 text-center text-xs text-slate-500">
+          No state changes recorded yet. Toggle an input or reset the circuit to begin the timeline.
+        </div>
+      ) : (
+        <>
+          <div className="mt-4 rounded-xl border border-slate-800 bg-black/20 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-white">
+                  {activeSnapshot?.eventLabel ?? "Circuit state"}
+                </div>
+                <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-500">
+                  <Clock3 className="h-3 w-3" />
+                  {activeSnapshot
+                    ? new Date(activeSnapshot.timestamp).toLocaleString()
+                    : "Live state"}
+                  <span>·</span>
+                  Frame {Math.max(1, activeIndex + 1)} / {history.length}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => step(-1)}
+                  disabled={history.length < 2}
+                  className="rounded-lg border border-slate-700 p-2 text-slate-300 transition hover:border-cyan-400/30 hover:text-cyan-200 disabled:opacity-30"
+                  aria-label="Previous circuit state"
+                >
+                  <StepBack className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={playing ? () => setPlaying(false) : play}
+                  className="inline-flex min-w-24 items-center justify-center gap-2 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-200"
+                >
+                  {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {playing ? "Pause" : "Replay"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => step(1)}
+                  disabled={history.length < 2}
+                  className="rounded-lg border border-slate-700 p-2 text-slate-300 transition hover:border-cyan-400/30 hover:text-cyan-200 disabled:opacity-30"
+                  aria-label="Next circuit state"
+                >
+                  <StepForward className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false);
+                    selectHistoryFrame(null);
+                  }}
+                  className={"rounded-lg border px-3 py-2 text-[10px] font-mono uppercase tracking-wider transition " + (selectedHistoryIndex === null ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-slate-700 text-slate-300 hover:border-emerald-400/30")}
+                >
+                  Live
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="range"
+              min={0}
+              max={latestIndex}
+              step={1}
+              value={Math.max(0, activeIndex)}
+              onChange={(event) => {
+                setPlaying(false);
+                selectHistoryFrame(Number(event.target.value));
+              }}
+              className="mt-4 w-full accent-cyan-300"
+              aria-label="Circuit 4D state timeline"
+            />
+            <div className="mt-1 flex items-center justify-between text-[9px] font-mono text-slate-600">
+              <span>EARLIEST STATE</span>
+              <span>LATEST STATE</span>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {history.slice(-12).map((snapshot, index, recent) => {
+              const absoluteIndex = history.length - recent.length + index;
+              const active = absoluteIndex === activeIndex;
+              return (
+                <button
+                  key={snapshot.timestamp + "-" + absoluteIndex}
+                  type="button"
+                  onClick={() => {
+                    setPlaying(false);
+                    selectHistoryFrame(absoluteIndex);
+                  }}
+                  title={snapshot.eventLabel ?? "Circuit state"}
+                  className={"max-w-full truncate rounded-lg border px-2.5 py-1.5 text-[9px] font-mono transition " + (active ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-100" : "border-slate-800 text-slate-500 hover:border-slate-600")}
+                >
+                  {String(absoluteIndex + 1).padStart(2, "0")} · {snapshot.eventLabel ?? "State"}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <p className="mt-3 text-[9px] leading-4 text-slate-600">
+        Up to 80 states are retained in this browser per circuit experiment. Historical frames are read-only; choose Live before making new input changes. No physical hardware is connected.
+      </p>
     </div>
   );
 }

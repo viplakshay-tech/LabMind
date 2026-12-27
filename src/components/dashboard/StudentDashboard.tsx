@@ -24,6 +24,7 @@ import type {
 } from "@/lib/database";
 
 import { getStoredExperiments } from "@/lib/database";
+import { supabaseConfigured } from "@/lib/supabase";
 
 const skills = [
   {
@@ -82,9 +83,21 @@ export default function StudentDashboard() {
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [databaseStatus, setDatabaseStatus] = useState<
+    "checking" | "connected" | "unconfigured" | "unavailable"
+  >("checking");
 
   useEffect(() => {
     async function loadDashboard() {
+      if (!supabaseConfigured) {
+        setDatabaseStatus("unconfigured");
+        setError(
+          "Supabase is not configured. Copy .env.example to .env.local and add the development project URL and public key.",
+        );
+        setLoading(false);
+        return;
+      }
+
       try {
         const [dashboardStats, experiments] =
           await Promise.all([
@@ -94,9 +107,11 @@ export default function StudentDashboard() {
 
         setStats(dashboardStats);
         setStoredExperiments(experiments);
+        setDatabaseStatus("connected");
       } catch (err) {
         console.error("Dashboard loading error:", err);
 
+        setDatabaseStatus("unavailable");
         setError(
           err instanceof Error
             ? err.message
@@ -136,11 +151,44 @@ export default function StudentDashboard() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-2">
-              <Gauge className="h-4 w-4 text-primary" />
+            <div
+              className={
+                "flex items-center gap-2 rounded-full border px-3 py-2 " +
+                (databaseStatus === "connected"
+                  ? "border-emerald-400/20 bg-emerald-400/5"
+                  : databaseStatus === "checking"
+                    ? "border-primary/20 bg-primary/10"
+                    : "border-amber-400/20 bg-amber-400/5")
+              }
+            >
+              <Gauge
+                className={
+                  "h-4 w-4 " +
+                  (databaseStatus === "connected"
+                    ? "text-emerald-300"
+                    : databaseStatus === "checking"
+                      ? "text-primary"
+                      : "text-amber-300")
+                }
+              />
 
-              <span className="lab-mono text-[10px] uppercase tracking-wider text-primary">
-                DATABASE · CONNECTED
+              <span
+                className={
+                  "lab-mono text-[10px] uppercase tracking-wider " +
+                  (databaseStatus === "connected"
+                    ? "text-emerald-300"
+                    : databaseStatus === "checking"
+                      ? "text-primary"
+                      : "text-amber-300")
+                }
+              >
+                {databaseStatus === "checking"
+                  ? "DATABASE · CHECKING"
+                  : databaseStatus === "connected"
+                    ? "DATABASE · CONNECTED"
+                    : databaseStatus === "unconfigured"
+                      ? "DATABASE · NOT CONFIGURED"
+                      : "DATABASE · UNAVAILABLE"}
               </span>
             </div>
           </div>

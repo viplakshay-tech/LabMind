@@ -36,25 +36,25 @@ export default function TopHeader() {
 
             <div>
               <div className="lab-mono text-[10px] text-slate-500">
-                RIG STATUS
+                WORKSPACE
               </div>
 
               <div className="lab-mono text-xs font-medium text-emerald-400">
-                ONLINE
+                READY
               </div>
             </div>
           </div>
 
           <div className="lab-panel-low flex items-center gap-2 px-3 py-2">
-            <Wifi className="h-4 w-4 text-emerald-400" />
+            <Wifi className="h-4 w-4 text-slate-500" />
 
             <div>
               <div className="lab-mono text-[10px] text-slate-500">
-                CONNECTION
+                DEVICE LINK
               </div>
 
               <div className="lab-mono text-xs font-medium text-slate-200">
-                98.4%
+                NOT CONNECTED
               </div>
             </div>
           </div>

@@ -82,7 +82,7 @@ function EmptyState() {
 
 export default function TroubleshooterView() {
   const [checklist, setChecklist] = useState<DiagnosticChecklistStep[]>([]);
-  const [loadTick, setLoadTick] = useState(0);
+  const [snapshot, setSnapshot] = useState(() => loadTroubleshooterSnapshotFromSession());
 
   const {
     result,
@@ -93,7 +93,6 @@ export default function TroubleshooterView() {
     workspaceHref: string | null;
     experiment: Experiment | null;
   } = useMemo(() => {
-    const snapshot = loadTroubleshooterSnapshotFromSession();
 
     if (!snapshot) {
       return {
@@ -125,18 +124,22 @@ export default function TroubleshooterView() {
       workspaceHref: `/experiments/${snapshot.experimentId}/workspace`,
       experiment: matchedExperiment,
     };
-  }, [loadTick]);
+  }, [snapshot]);
 
   useEffect(() => {
-    if (result) {
-      setChecklist(
-        result.checklistSteps.map((step) => ({
-          ...step,
-        })),
-      );
-    } else {
-      setChecklist([]);
-    }
+    const timer = window.setTimeout(() => {
+      if (result) {
+        setChecklist(
+          result.checklistSteps.map((step) => ({
+            ...step,
+          })),
+        );
+      } else {
+        setChecklist([]);
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [result]);
 
   const toggleStep = useCallback((id: number) => {
@@ -157,7 +160,7 @@ export default function TroubleshooterView() {
   ).length;
 
   const handleReRun = useCallback(() => {
-    setLoadTick((n) => n + 1);
+    setSnapshot(loadTroubleshooterSnapshotFromSession());
   }, []);
 
   if (!result || !workspaceHref || !experiment) {

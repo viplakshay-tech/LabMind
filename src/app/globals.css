@@ -181,3 +181,35 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================
+   RESEARCH WORKSPACE CONTROLS
+   ========================= */
+
+.field-control {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  background: rgba(2, 6, 12, 0.62);
+  padding: 0.7rem 0.85rem;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.8rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.field-control::placeholder {
+  color: #64748b;
+}
+
+.field-control:focus {
+  border-color: rgba(103, 232, 249, 0.55);
+  background: rgba(2, 6, 12, 0.85);
+  outline: none;
+}
+
+.field-control option {
+  background: #0b111a;
+  color: #e2e8f0;
+}

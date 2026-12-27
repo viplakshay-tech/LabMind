@@ -12,12 +12,14 @@ export interface ActiveFault {
 }
 
 export interface CircuitWorkspaceSnapshot {
+  id?: string;
   experimentId: string;
   inputs: Record<string, number>;
   expectedOutputs: Record<string, number>;
   observedOutputs: Record<string, number>;
   faults: ActiveFault[];
   timestamp: string;
+  eventLabel?: string;
 }
 
 export interface CircuitWorkspaceState {
@@ -26,10 +28,12 @@ export interface CircuitWorkspaceState {
   expectedOutputs: Record<string, number>;
   observedOutputs: Record<string, number>;
   faults: ActiveFault[];
+  eventLabel: string;
 }
 
 export type CircuitWorkspaceAction =
   | { type: "INIT"; experiment: Experiment; inputs: Record<string, number> }
+  | { type: "RESTORE_SNAPSHOT"; snapshot: CircuitWorkspaceSnapshot }
   | { type: "SET_INPUT"; name: string; value: number }
   | { type: "TOGGLE_FAULT"; fault: ActiveFault }
   | { type: "CLEAR_FAULTS" }

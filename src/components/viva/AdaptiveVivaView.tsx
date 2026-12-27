@@ -10,7 +10,6 @@ import {
   ChevronRight,
   FlaskConical,
   Loader2,
-  MessageCircleQuestion,
   RotateCcw,
   Sparkles,
   Target,
