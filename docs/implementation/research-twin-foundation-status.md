@@ -35,9 +35,9 @@ This document separates committed code, isolated CI verification, and hosted inf
 
 ### Supabase schema and access control
 
-- Eight migrations cover institutions, memberships, research projects and collaborators, citations and screening, datasets, evidence, gap candidates, methodology, experiment links, review-state separation, same-project dataset integrity, and immutable creator/linker/tenant provenance.
+- Ten migrations cover institutions, memberships, research projects and collaborators, citations and screening, datasets, evidence, gap candidates, methodology, experiment links, review-state separation, same-project dataset integrity, immutable creator/linker/tenant provenance, email-bound invitations, and invitation access hardening.
 - Explicit table grants are separate from row-level security policies. Anonymous research-table access is revoked; authenticated access remains subject to RLS.
-- PostgreSQL smoke tests cover tenant isolation, suspended memberships, role escalation boundaries, immutable authorship/identity fields, and same-project evidence/dataset references.
+- PostgreSQL smoke tests cover tenant isolation, suspended memberships, role escalation boundaries, immutable authorship/identity fields, same-project evidence/dataset references, invitation-token confidentiality, confirmed-email binding, single-use acceptance, role limits, revocation, and external collaborator project-creation restrictions.
 
 ### CI verification
 
@@ -52,7 +52,7 @@ This document separates committed code, isolated CI verification, and hosted inf
 - The development-project checkbox is a deliberate user confirmation; it cannot independently prove that the configured endpoint is development rather than production.
 - Research projects and experiment histories remain browser-local until a user explicitly performs backup/restore. There is no automatic/background sync, offline synchronization, conflict resolution, or deletion propagation.
 - A project backup consists of multiple authenticated database requests rather than one cross-table transaction. A failure can leave some records saved; repeatable backup is designed to allow the user to retry, but this is not atomic project-wide backup.
-- Invitations, full institution administration, and persistent project-collaboration management UI are not implemented.
+- Institution/project invitation links, confirmed-email acceptance, pending-invitation history, revocation, project member role editing, and project access removal are implemented in code. Links are copied/shared manually; transactional email is not configured. Broader institution administration, member profile lookup, ownership transfer, and project collaboration audit history remain future work.
 - Dataset binary upload, private Supabase Storage, signed-download/access flows, checksum verification, and retention controls are not implemented.
 - Crossref provides bibliographic metadata, not guaranteed full text or independent source verification.
 - AI-generated research gaps remain provisional hypotheses. They are not novelty claims or verified discoveries, and require researcher review.
@@ -65,12 +65,13 @@ This document separates committed code, isolated CI verification, and hosted inf
 2. Identify the exact LabMind development/staging Supabase project in the dashboard. Verify its project name, ref, and environment before creating local CLI config or linking it.
 3. Inspect remote migration history and perform a dry-run against that confirmed development project. Reconcile any pre-existing manual schema changes before considering an apply.
 4. Exercise sign-in/sign-up, institution creation, backup, restore, tenant isolation, and role boundaries with test accounts in development. Do not use production data for these tests.
-5. Add institution invitations, administration, and project-collaboration management with least-privilege role changes and corresponding RLS tests.
-6. Design and implement private dataset storage, upload size/type limits, checksum verification, signed access, and retention controls.
-7. Decide and implement shared research/experiment persistence, including explicit sync semantics and conflict handling, before claiming cross-device collaboration.
-8. Persist approved experiment runs with immutable experiment, method, parameter, and model versions; preserve evidence provenance and technical-validation status.
-9. Expand state-linked 3D/4D coverage only when an experiment has a verified state contract and a corresponding testable model.
-10. Add physical device adapters only when the actual hardware, protocol, and test environment are available.
+5. Configure secure invitation email delivery only after the development project is verified; retain the server-side email binding, expiry, and single-use checks.
+6. Add broader institution administration, member profile lookup, ownership transfer, department structure, and collaboration audit history.
+7. Design and implement private dataset storage, upload size/type limits, checksum verification, signed access, and retention controls.
+8. Decide and implement shared research/experiment persistence, including explicit sync semantics and conflict handling, before claiming cross-device collaboration.
+9. Persist approved experiment runs with immutable experiment, method, parameter, and model versions; preserve evidence provenance and technical-validation status.
+10. Expand state-linked 3D/4D coverage only when an experiment has a verified state contract and a corresponding testable model.
+11. Add physical device adapters only when the actual hardware, protocol, and test environment are available.
 
 ## Deployment guardrails
 

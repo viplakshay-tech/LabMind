@@ -10,6 +10,12 @@ import {
 import { Building2, CheckCircle2, CloudOff, LoaderCircle, LogIn, LogOut, ShieldCheck, UserPlus } from "lucide-react";
 
 import { supabase, supabaseConfigured } from "@/lib/supabase";
+import ResearchCollaborationManager from "@/components/research/ResearchCollaborationManager";
+import {
+  getConfiguredSupabaseProjectRef,
+  hasConfirmedDevelopmentProject,
+  saveDevelopmentProjectConfirmation,
+} from "@/lib/supabaseProjectGuard";
 
 type AccountStatus = "checking" | "unconfigured" | "signed-out" | "signed-in";
 
@@ -21,21 +27,7 @@ type Institution = {
   role: string;
 };
 
-function getConfiguredProjectRef(): string {
-  const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  if (!configuredUrl) return "not configured";
-
-  try {
-    const hostname = new URL(configuredUrl).hostname;
-    return hostname.endsWith(".supabase.co")
-      ? hostname.slice(0, -".supabase.co".length)
-      : hostname;
-  } catch {
-    return "unrecognized endpoint";
-  }
-}
-
-const CONFIGURED_PROJECT_REF = getConfiguredProjectRef();
+const CONFIGURED_PROJECT_REF = getConfiguredSupabaseProjectRef();
 
 const INSTITUTION_TYPES = [
   ["university", "University"],
@@ -179,6 +171,7 @@ export default function ResearchAccountPanel({
     });
 
     const timer = window.setTimeout(() => {
+      setDevelopmentProjectConfirmed(hasConfirmedDevelopmentProject());
       void supabase.auth.getSession().then(({ data: sessionData, error: sessionError }) => {
         if (cancelled) return;
         if (sessionError) {
@@ -456,7 +449,10 @@ export default function ResearchAccountPanel({
             <input
               type="checkbox"
               checked={developmentProjectConfirmed}
-              onChange={(event) => setDevelopmentProjectConfirmed(event.target.checked)}
+              onChange={(event) => {
+                setDevelopmentProjectConfirmed(event.target.checked);
+                saveDevelopmentProjectConfirmation(event.target.checked);
+              }}
               className="mt-1 accent-cyan-300"
             />
             I checked the Supabase dashboard and confirm this endpoint is the LabMind development/staging project.
@@ -596,6 +592,7 @@ export default function ResearchAccountPanel({
                 </p>
               </div>
             </div>
+            <ResearchCollaborationManager institutionId={activeInstitutionId} />
           ) : (
             <form onSubmit={handleCreateInstitution} className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/35 p-4">
               <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-cyan-300">

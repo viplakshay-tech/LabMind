@@ -45,8 +45,12 @@ The current migration set is:
 6. 20261226000600_evidence_review_state.sql
 7. 20261226000700_evidence_dataset_project_integrity.sql
 8. 20261226000800_research_child_provenance.sql
+9. 20261227000100_research_invitations.sql
+10. 20261227000200_research_invitation_security_hardening.sql
 
 These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, datasets and evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, and same-project dataset references, and immutable authorship/tenant provenance on research child records.
+
+The invitation migrations add single-use, expiring institution/project links bound to the invited email. Token values are returned only once by the creation RPC and are never exposed by list RPCs; invitees must have a confirmed Supabase Auth email. Project invitations are limited to editor/reviewer/viewer roles. A project-only external collaborator cannot create unrelated institution projects. Invitation links are manually copied/shared; outbound email delivery is not configured.
 
 The migration history must be inspected before pushing. If the development database already contains manual schema changes, stop and reconcile them first; do not blindly push or repair migration history.
 
@@ -72,6 +76,8 @@ Do not use --yes for the first run. Current Supabase CLI v3 uses explicit remote
 - Verify institution admins cannot add, remove, or promote owner/admin membership rows.
 - Verify project editors can add viewers/reviewers but cannot grant owner/editor.
 - Verify evidence cannot reference a dataset from another project.
+- Verify invitation tokens are not readable through direct table grants and only the intended confirmed email can accept a token once.
+- Verify ordinary members and project editors cannot issue invitations, invited roles remain least-privilege, project-only external collaborators cannot create new institution projects, and revoked/expired links fail.
 - Verify citations, dataset records, evidence, gaps, methodologies, and project-experiment links remain scoped to their project.
 - Run Supabase database advisors and inspect any warnings before production consideration.
 
@@ -79,6 +85,6 @@ Do not use --yes for the first run. Current Supabase CLI v3 uses explicit remote
 
 The Research Workspace, experiment run history, and circuit history still use browser local storage. These migrations do not automatically move those drafts into Supabase or enable cross-device collaboration.
 
-The Research Workspace now has Supabase Auth sign-in/sign-up, active institution selection, institution creation, and explicit one-time backup/restore of local research records through the authenticated client and RLS. It does not yet provide automatic/background synchronization, conflict resolution, private Storage, or dataset binary upload. These client flows have not been exercised against an actual LabMind development project; configure and verify that project before use.
+The Research Workspace now has Supabase Auth sign-in/sign-up, active institution selection, institution creation, institution and project invitation links, project collaborator role management, and explicit one-time backup/restore of local research records through the authenticated client and RLS. Invitation links are manually shared; outbound email delivery is not configured. It does not yet provide automatic/background synchronization, conflict resolution, private Storage, or dataset binary upload. These client flows have not been exercised against an actual LabMind development project; configure and verify that project before use.
 
 Do not connect production or migrate live data until the development project has passed tenant-isolation tests and the application persistence adapter is ready.

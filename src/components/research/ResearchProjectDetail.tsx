@@ -26,6 +26,7 @@ import {
 
 import { isExperimentRunSnapshot, type ExperimentRunSnapshot } from "@/lib/digitalTwinState";
 import { supabase } from "@/lib/supabase";
+import ResearchCollaborationManager from "@/components/research/ResearchCollaborationManager";
 import { isCircuitWorkspaceSnapshot } from "@/lib/circuitHistory";
 import type { CircuitWorkspaceSnapshot } from "@/types/circuitWorkspace";
 
@@ -1093,6 +1094,8 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
             })}
           </div>
         </header>
+
+        <ResearchCollaborationManager projectId={projectId} />
 
         <nav className="mt-5 flex flex-wrap gap-2" aria-label="Research record sections">
           {tabs.map((item) => {
