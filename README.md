@@ -16,6 +16,8 @@ Traditional laboratory learning is often fragmented:
 
 LabMind connects this entire workflow into one platform.
 
+LabMind has two core product pillars: **Research Infrastructure** and a **live, state-linked 3D/4D Digital Twin**. The experiment workspace, AI tutor, troubleshooting, viva, vision inspection, and reporting connect the learning workflow around those pillars.
+
 ### LabMind helps students:
 
 * 🔬 Perform interactive laboratory experiments
@@ -116,7 +118,7 @@ This keeps documentation connected to the experiment workflow instead of treatin
 
 # 🧩 Virtual Smart Lab & Digital Twin
 
-The **Virtual Smart Lab** is one of LabMind's major differentiators.
+The **Virtual Smart Lab** provides the live 3D/4D Digital Twin experience. The current state-linked twin implementation is strongest in the eight original digital-electronics workspaces, where the same deterministic circuit state drives the interactive scene, telemetry, and time replay.
 
 Instead of displaying only a conventional circuit diagram, LabMind provides an interactive 3D representation of laboratory hardware.
 
@@ -173,6 +175,30 @@ LabMind records experiment state transitions and allows students to:
 This creates a lightweight **4D view of the experiment's evolution over time**.
 
 ---
+
+# 🔬 Research Workspace & Reproducibility
+
+Research is a first-class LabMind product pillar, not just an export screen. The Research Workspace follows a researcher-controlled lifecycle from idea framing through literature review, gap exploration, methodology, experiment design, data collection, analysis, validation, interpretation, collaboration, and archiving.
+
+### Research capabilities
+
+- **Literature discovery and screening:** discover bibliographic records, document inclusion/exclusion decisions, and preserve researcher rationale.
+- **Research-gap register:** link candidate gaps to selected sources. AI suggestions remain provisional hypotheses and require researcher selection and review; they are not automatic novelty claims.
+- **Methodology and experiment design:** version procedures, variables, controls, assumptions, and limitations.
+- **Evidence provenance:** keep observed, simulated, calculated, estimated, predicted, and AI-generated outputs distinct. Researcher review is separate from technical validation.
+- **Experiment run ledger:** explicitly save immutable run snapshots with revision, timestamp, method/engine version, provenance, and SHA-256 fingerprint. Compare snapshots to inspect changed fields; the comparison is structural, not a statistical reproducibility test.
+- **Dataset lifecycle:** keep source metadata and private project-scoped files. New uploads create append-only file versions, so previous files remain available for reproducibility.
+- **Institutional collaboration:** institutions, memberships, project roles, invitations, and row-level security protect shared project records.
+
+### Persistence and data boundaries
+
+Research drafts begin in browser-local storage. Project backup/restore and run-ledger saves are deliberate, authenticated actions; there is no automatic background sync or offline conflict resolution. Dataset file storage is private, capped at 50 MiB per object, and restricted to an allow-list of file types. Server-side checksum verification reads the file using the requesting collaborator's access and records the computed digest; it requires the server-only `SUPABASE_SERVICE_ROLE_KEY` environment variable.
+
+The current SQL and Storage policies are tested in isolated PostgreSQL CI. The hosted Supabase Storage service has not been exercised, and no migration is applied to a hosted project until the exact development project and remote migration history are confirmed.
+
+# 🔁 Digital Twin capability boundaries
+
+The eight original digital-electronics workspaces have a state-linked software twin: circuit logic, scene, telemetry, and time replay use the same saved state. Other catalog experiments may expose a procedural 3D preview or staged temporal workflow only where that capability is actually implemented. A preview is not a verified experiment-specific twin. No physical device adapter or live hardware telemetry is connected.
 
 # 📊 Dashboard & Analytics
 

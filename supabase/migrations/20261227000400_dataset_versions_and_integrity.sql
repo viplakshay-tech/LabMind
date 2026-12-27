@@ -160,6 +160,7 @@ for each row execute function public.research_dataset_append_only();
 alter table public.research_dataset_integrity_checks enable row level security;
 revoke all on table public.research_dataset_integrity_checks from public, anon, authenticated;
 grant select on table public.research_dataset_integrity_checks to authenticated;
+grant usage on schema public to service_role;
 grant insert on table public.research_dataset_integrity_checks to service_role;
 
 drop policy if exists "Project collaborators can view dataset integrity checks"

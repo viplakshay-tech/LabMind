@@ -164,6 +164,10 @@ function classifyApiFailure(status: number | null, message: string): string {
     return "The configured Gemini model is unavailable for this API key/project. A fallback model was also attempted.";
   }
 
+  if (status === 503) {
+    return "Gemini is currently experiencing high demand. The available fallback models were also unavailable. Please retry shortly.";
+  }
+
   return `Gemini request failed: ${message}`;
 }
 
@@ -394,19 +398,12 @@ export async function POST(request: Request) {
     );
     const has404Only = failures.length > 0 && failures.every((failure) => failure.status === 404);
 
-    const diagnosticMessage =
-      has503
-        ? "Gemini is currently experiencing high demand. The available fallback models were also unavailable. Please retry shortly."
-        : has429
-          ? "Gemini rate limit or quota reached. Please retry in a moment."
-          : hasAuthFailure
-            ? "Gemini API authentication or project access failed. Check GEMINI_API_KEY and API permissions."
-            : has404Only
-              ? "None of the configured Gemini models is available to this API key/project."
-              : "Gemini request failed. Check the server console for the underlying API error.";
-
     const responseStatus =
       has503 ? 503 : has429 ? 429 : hasAuthFailure ? 403 : has404Only ? 404 : 502;
+    const diagnosticMessage = classifyApiFailure(
+      responseStatus,
+      "All configured Gemini model attempts failed. Check the server console for the underlying API error.",
+    );
 
     console.error("All LabMind Gemini models failed:", failures);
 

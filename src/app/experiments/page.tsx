@@ -11,7 +11,6 @@ import {
   ChevronDown,
   Cpu,
   Database,
-  Eye,
   FlaskConical,
   Grid3X3,
   Layers3,

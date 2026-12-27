@@ -3,17 +3,39 @@
 import { useState } from "react";
 import type { ResearchExperimentRunRecord } from "@/lib/research/supabaseExperimentRuns";
 
-function flattenSnapshot(value: unknown, prefix = "", depth = 0): Record<string, unknown> {
-  if (depth > 6) return { [prefix || "value"]: "[depth limit]" };
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return { [prefix || "value"]: value };
+type FlattenBudget = { remaining: number };
+
+function flattenSnapshot(
+  value: unknown,
+  prefix = "",
+  depth = 0,
+  budget: FlattenBudget = { remaining: 500 },
+): Record<string, unknown> {
+  if (budget.remaining <= 0) {
+    return prefix ? { [prefix]: "[comparison limit]" } : {};
   }
+  if (depth > 6 || value === null || typeof value !== "object" || Array.isArray(value)) {
+    budget.remaining -= 1;
+    return { [prefix || "value"]: depth > 6 ? "[depth limit]" : value };
+  }
+
   const entries = Object.entries(value as Record<string, unknown>);
-  if (entries.length === 0) return { [prefix || "value"]: "{}" };
-  const flattened: Record<string, unknown> = {};
-  for (const [key, nested] of entries.slice(0, 200)) {
+  if (entries.length === 0) {
+    budget.remaining -= 1;
+    return { [prefix || "value"]: "{}" };
+  }
+
+  const flattened = Object.create(null) as Record<string, unknown>;
+  for (const [key, nested] of entries) {
+    if (budget.remaining <= 0) {
+      flattened[(prefix ? prefix + "." : "") + "…"] = "[remaining fields omitted]";
+      break;
+    }
     const path = prefix ? prefix + "." + key : key;
-    Object.assign(flattened, flattenSnapshot(nested, path, depth + 1));
+    const child = flattenSnapshot(nested, path, depth + 1, budget);
+    for (const childKey of Object.keys(child)) {
+      flattened[childKey] = child[childKey];
+    }
   }
   return flattened;
 }

@@ -178,6 +178,23 @@ async function getExistingDatasetStorageMap(
   );
 }
 
+async function getExistingEvidenceRunMap(
+  projectId: string,
+): Promise<Map<string, string>> {
+  const result = await supabase
+    .from("research_evidence")
+    .select("id, experiment_run_id")
+    .eq("project_id", projectId);
+
+  assertNoError(result.error, "Unable to preserve existing evidence-to-run links");
+
+  return new Map(
+    (result.data ?? [])
+      .filter((row) => typeof row.experiment_run_id === "string")
+      .map((row) => [row.id, row.experiment_run_id as string]),
+  );
+}
+
 async function requireCurrentUser() {
   const { data, error } = await supabase.auth.getUser();
   assertNoError(error, "Unable to verify the signed-in account");
@@ -335,6 +352,7 @@ export async function saveResearchProjectToInstitution(
   );
 
   const datasetIds = new Set(project.datasets.map((dataset) => dataset.id));
+  const existingEvidenceRunMap = await getExistingEvidenceRunMap(project.id);
   const evidenceRows = project.evidence.map((evidence) => {
     requireUuid(evidence.id, "Evidence ID");
     if (evidence.datasetId && !datasetIds.has(evidence.datasetId)) {
@@ -352,7 +370,10 @@ export async function saveResearchProjectToInstitution(
       payload: evidence.payload ?? {},
       method_version: evidence.methodVersion ?? null,
       dataset_id: evidence.datasetId ?? null,
-      experiment_run_id: evidence.experimentRunId ?? null,
+      // Older browser-local drafts may predate run links. Preserve a saved
+      // cloud reference unless the current draft explicitly supplies one.
+      experiment_run_id:
+        evidence.experimentRunId ?? existingEvidenceRunMap.get(evidence.id) ?? null,
       reviewed: evidence.reviewed,
       review_notes: evidence.reviewNotes ?? "",
       reviewed_by: evidence.reviewed ? user.id : null,

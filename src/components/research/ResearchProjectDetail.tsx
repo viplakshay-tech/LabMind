@@ -938,6 +938,15 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     }
   }
 
+  function getEvidenceRunLabel(runId: string): string {
+    const savedRun = Object.values(savedRunRecords)
+      .flat()
+      .find((run) => run.id === runId);
+    return savedRun
+      ? savedRun.experimentId + " · Run " + savedRun.runNumber + " · Revision " + savedRun.revisionNumber
+      : "Saved run " + runId.slice(0, 8);
+  }
+
   function advanceStage() {
     updateCurrent((current) => advanceResearchProject(current, new Date().toISOString()));
   }
@@ -2074,7 +2083,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                       <div className="mt-3 flex flex-wrap gap-3 text-[10px] text-slate-600">
                         <span>Recorded {new Date(record.createdAt).toLocaleString()}</span>
                         {record.methodVersion && <span>Method: {record.methodVersion}</span>}
-                        {record.experimentRunId && <span>Immutable experiment run: {record.experimentRunId}</span>}
+                        {record.experimentRunId && <span>Linked run: {getEvidenceRunLabel(record.experimentRunId)}</span>}
                       </div>
                       {typeof record.payload?.snapshotId === "string" && (
                         <details className="mt-3 rounded-xl border border-slate-800 bg-black/20 p-3">

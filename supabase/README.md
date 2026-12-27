@@ -48,8 +48,9 @@ The current migration set is:
 9. 20261227000100_research_invitations.sql
 10. 20261227000200_research_invitation_security_hardening.sql
 11. 20261227000300_private_research_storage_and_runs.sql
+12. 20261227000400_dataset_versions_and_integrity.sql
 
-These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, dataset/evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, same-project dataset/run references, immutable authorship/tenant provenance, invitation workflows, private dataset Storage policies, and an immutable versioned experiment-run ledger.
+These twelve migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, dataset/evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, same-project dataset/run references, immutable authorship/tenant provenance, invitation workflows, private dataset Storage policies, an immutable versioned experiment-run ledger, append-only dataset file versions, and server-recorded checksum-verification history.
 
 The eleventh migration provisions the private labmind-research-private Storage bucket (50 MiB object limit and MIME allow-list), project/dataset-scoped object policies, and an append-only experiment-run ledger with an authenticated recording RPC, browser-computed SHA-256 snapshot fingerprints, and revision numbering.
 

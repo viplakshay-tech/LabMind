@@ -102,7 +102,12 @@ export default function ResearchDatasetVersionHistory({
               <div key={version.id} className="rounded-lg border border-slate-800 bg-black/20 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[10px] font-semibold text-slate-200">Version {version.versionNumber} · {version.storageFileName}</div>
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-200">
+                      <span>Version {version.versionNumber} · {version.storageFileName}</span>
+                      <span className={version.id === versions[0]?.id ? "rounded-full border border-emerald-400/20 px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-emerald-300" : "rounded-full border border-slate-700 px-1.5 py-0.5 text-[8px] uppercase tracking-wider text-slate-500"}>
+                        {version.id === versions[0]?.id ? "Current" : "Previous"}
+                      </span>
+                    </div>
                     <div className="mt-1 text-[9px] text-slate-600">{(version.sizeBytes / (1024 * 1024)).toFixed(2)} MiB · {new Date(version.createdAt).toLocaleString()}</div>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -115,6 +120,15 @@ export default function ResearchDatasetVersionHistory({
                   <p className={"mt-2 rounded-md px-2 py-1.5 text-[9px] " + (check.status === "verified" ? "bg-emerald-400/5 text-emerald-200" : "bg-rose-400/5 text-rose-200")}>
                     {check.status === "verified" ? "Server verification passed" : "Integrity mismatch detected"} · {check.byteSize.toLocaleString()} bytes · {new Date(check.verifiedAt).toLocaleString()}
                   </p>
+                )}
+                {check?.status === "mismatch" && (
+                  <details className="mt-2 rounded-md border border-rose-400/15 bg-rose-400/[0.025] p-2">
+                    <summary className="cursor-pointer text-[9px] text-rose-200">Compare expected and downloaded fingerprints</summary>
+                    <div className="mt-2 space-y-1 break-all text-[9px] text-slate-500">
+                      <p>Expected: {check.expectedChecksum}</p>
+                      <p>Computed: {check.computedChecksum}</p>
+                    </div>
+                  </details>
                 )}
               </div>
             );

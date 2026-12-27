@@ -1,10 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_DATASET_BYTES = 50 * 1024 * 1024;
+const MAX_REQUEST_BYTES = 2048;
+const MAX_ACCESS_TOKEN_LENGTH = 8192;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type DatasetVersionRow = {
@@ -16,10 +18,43 @@ type DatasetVersionRow = {
   checksum_sha256: string;
 };
 
+async function readLimitedBody(request: Request): Promise<string | null> {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) return null;
+
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(combined);
+}
+
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
   const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-  if (!accessToken) {
+  if (!accessToken || accessToken.length > MAX_ACCESS_TOKEN_LENGTH) {
     return Response.json({ error: "Sign in before verifying a dataset file." }, { status: 401 });
   }
 
@@ -36,9 +71,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const rawBody = await readLimitedBody(request);
+  if (rawBody === null) {
+    return Response.json({ error: "The checksum verification request is too large." }, { status: 413 });
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody);
   } catch {
     return Response.json({ error: "A valid JSON request body is required." }, { status: 400 });
   }
@@ -98,10 +138,22 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unable to read the private dataset object: " + fileResult.error.message }, { status: 400 });
   }
 
+  if (fileResult.data.size > MAX_DATASET_BYTES) {
+    return Response.json({ error: "The downloaded object exceeds the supported verification size." }, { status: 413 });
+  }
+
   const bytes = Buffer.from(await fileResult.data.arrayBuffer());
+  if (bytes.byteLength > MAX_DATASET_BYTES) {
+    return Response.json({ error: "The downloaded object exceeds the supported verification size." }, { status: 413 });
+  }
+
   const computedChecksum = createHash("sha256").update(bytes).digest("hex");
   const expectedChecksum = version.checksum_sha256.toLowerCase();
-  const status = bytes.byteLength === version.size_bytes && computedChecksum === expectedChecksum
+  const checksumMatches = timingSafeEqual(
+    Buffer.from(expectedChecksum, "hex"),
+    Buffer.from(computedChecksum, "hex"),
+  );
+  const status = bytes.byteLength === version.size_bytes && checksumMatches
     ? "verified"
     : "mismatch";
   const verifiedAt = new Date().toISOString();

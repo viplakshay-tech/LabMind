@@ -122,21 +122,6 @@ const standardBoolean = (name: string, formula: string, icReference: string): Bo
   icReference,
 });
 
-function packagePins(count: number, labels: string[]): { pinNumber: number; label: string; type: "VCC" | "GND" | "INPUT" | "OUTPUT" | "NC" }[] {
-  return Array.from({ length: count }, (_, index) => {
-    const pinNumber = index + 1;
-    const label = labels[index] ?? "NC";
-    let type: "VCC" | "GND" | "INPUT" | "OUTPUT" | "NC" = "NC";
-
-    if (label === "VCC") type = "VCC";
-    else if (label === "GND") type = "GND";
-    else if (label.startsWith("Y") || label === "Q" || label === "Qbar" || label === "A1" || label === "A0") type = "OUTPUT";
-    else if (label.startsWith("D") || label.startsWith("S") || label.startsWith("I") || label.startsWith("A") || label === "EN" || label === "R") type = "INPUT";
-
-    return { pinNumber, label, type };
-  });
-}
-
 const logicGatesExperiment: Experiment = {
   id: "logic-gates",
   code: "DIG-01",

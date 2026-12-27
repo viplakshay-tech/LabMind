@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { ChangeEvent, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -9,7 +10,6 @@ import {
   FileImage,
   Image as ImageIcon,
   Loader2,
-  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -317,10 +317,13 @@ const analyzeImage = async () => {
                 <div className="overflow-hidden rounded-xl border border-slate-700/30 bg-surface-low">
                   <div className="relative flex min-h-[300px] items-center justify-center bg-slate-950/40 p-4">
                     {previewUrl && (
-                      <img
+                      <Image
                         src={previewUrl}
                         alt="Uploaded circuit"
-                        className="max-h-[420px] max-w-full rounded-lg object-contain"
+                        width={1200}
+                        height={900}
+                        unoptimized
+                        className="h-auto max-h-[420px] w-auto max-w-full rounded-lg object-contain"
                       />
                     )}
 
