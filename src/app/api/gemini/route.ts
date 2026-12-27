@@ -160,12 +160,12 @@ function classifyApiFailure(status: number | null, message: string): string {
     return "Gemini rate limit or quota reached. A fallback model was also attempted.";
   }
 
-  if (status === 404 || lower.includes("not found") || lower.includes("model")) {
-    return "The configured Gemini model is unavailable for this API key/project. A fallback model was also attempted.";
-  }
-
   if (status === 503) {
     return "Gemini is currently experiencing high demand. The available fallback models were also unavailable. Please retry shortly.";
+  }
+
+  if (status === 404 || lower.includes("not found")) {
+    return "The configured Gemini model is unavailable for this API key/project. A fallback model was also attempted.";
   }
 
   return `Gemini request failed: ${message}`;
