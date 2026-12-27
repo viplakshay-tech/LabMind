@@ -21,7 +21,6 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Target,
   Telescope,
   Wrench,

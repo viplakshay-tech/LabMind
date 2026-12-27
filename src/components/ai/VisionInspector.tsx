@@ -10,6 +10,7 @@ import {
   FileImage,
   Image as ImageIcon,
   Loader2,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
