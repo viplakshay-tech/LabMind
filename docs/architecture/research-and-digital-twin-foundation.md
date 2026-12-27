@@ -41,17 +41,17 @@ Other catalogue experiments continue to use separately labelled procedural 3D pr
 
 ## Persistence and tenancy
 
-The initial Research Workspace stores drafts in browser local storage. The core circuit state timeline and non-core experiment calculation-run history are also stored locally per experiment. These are working local prototypes, not multi-user persistence.
+The initial Research Workspace stores drafts and experiment history in browser local storage. The core circuit state timeline and non-core calculation-run snapshots remain local unless a researcher explicitly saves them to a linked research project.
 
-The Supabase migrations in the migrations directory introduce institution membership, project collaboration roles, citations and literature screening, dataset provenance, evidence provenance, candidate research gaps, methodology records, research-to-experiment links, and row-level security. They are schema artifacts and have not been applied to a Supabase project. The Research Workspace now has Supabase Auth and explicit authenticated backup/restore of project records to institution-scoped tables. It does not yet offer automatic sync or conflict resolution, and the integration has not been tested against a verified LabMind development project.
+The Supabase migrations introduce institution membership, project collaboration roles, literature records, dataset/evidence provenance, research gaps, methodology records, research-to-experiment links, invitation controls, private dataset objects, and an append-only versioned experiment-run ledger. They are schema artifacts and have not been applied to a hosted Supabase project. The Research Workspace provides explicit authenticated project backup/restore, private dataset file upload/download, and explicit saves of local run snapshots into the project ledger. These actions do not create automatic sync or conflict resolution. Dataset files are kept in a private project/dataset-scoped bucket with size and MIME restrictions. The browser computes and stores SHA-256 fingerprints, but this iteration does not independently recompute them server-side. The Storage policy tests use an isolated PostgreSQL contract rather than the hosted Storage service, and no new client path has been tested against a verified LabMind development project.
 
 ## Deployment sequence
 
 1. Establish user authentication and institution membership.
 2. Apply and test the institution/research migration in a non-production Supabase project.
 3. Test the explicit authenticated project backup/restore flow against the development project, then plan automatic sync and conflict resolution.
-4. Add private dataset-object storage and checksum verification.
+4. Validate private dataset storage and run-ledger behavior in the verified development project; then add independent server-side checksum verification and a dataset object retention/replacement workflow.
 5. Add citation discovery with explicit source verification.
 6. Add structured literature review, gap exploration, methodology, and protocol records.
-7. Connect experiment sessions to research projects with immutable provenance.
+7. Extend experiment-run provenance and explicit evidence linkage while preserving the immutable per-project version ledger.
 8. Implement model-backed temporal state and hardware adapters only where each domain has a verified implementation.

@@ -119,6 +119,10 @@ export interface ResearchDatasetProvenance {
   license?: string;
   units?: Record<string, string>;
   notes?: string;
+  storageAttached?: boolean;
+  storageFileName?: string;
+  mediaType?: string;
+  sizeBytes?: number;
 }
 
 export type ResearchGapStatus =

@@ -47,8 +47,11 @@ The current migration set is:
 8. 20261226000800_research_child_provenance.sql
 9. 20261227000100_research_invitations.sql
 10. 20261227000200_research_invitation_security_hardening.sql
+11. 20261227000300_private_research_storage_and_runs.sql
 
-These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, datasets and evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, and same-project dataset references, and immutable authorship/tenant provenance on research child records.
+These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, dataset/evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, same-project dataset/run references, immutable authorship/tenant provenance, invitation workflows, private dataset Storage policies, and an immutable versioned experiment-run ledger.
+
+The eleventh migration provisions the private labmind-research-private Storage bucket (50 MiB object limit and MIME allow-list), project/dataset-scoped object policies, and an append-only experiment-run ledger with an authenticated recording RPC, client-computed SHA-256 snapshot fingerprints, and revision numbering. The database validates checksum format and records the browser-computed fingerprint; it does not independently recompute that hash from object bytes or JSON in this iteration.
 
 The invitation migrations add single-use, expiring institution/project links bound to the invited email. Token values are returned only once by the creation RPC and are never exposed by list RPCs; invitees must have a confirmed Supabase Auth email. Project invitations are limited to editor/reviewer/viewer roles. A project-only external collaborator cannot create unrelated institution projects. Invitation links are manually copied/shared; outbound email delivery is not configured.
 
@@ -58,7 +61,7 @@ The migration history must be inspected before pushing. If the development datab
 
     npx supabase db push --dry-run --remote
 
-Review the target identity and exact migration list. Confirm that it is the development project and that the eight migrations are the intended pending changes.
+Review the target identity and exact migration list. Confirm that it is the development project and that the eleven migrations are the intended pending changes.
 
 Only after the dry-run and SQL review pass, apply to the development project:
 
@@ -75,16 +78,20 @@ Do not use --yes for the first run. Current Supabase CLI v3 uses explicit remote
 - Verify inactive or suspended memberships lose project access.
 - Verify institution admins cannot add, remove, or promote owner/admin membership rows.
 - Verify project editors can add viewers/reviewers but cannot grant owner/editor.
-- Verify evidence cannot reference a dataset from another project.
+- Verify evidence cannot reference a dataset or run record from another project.
+- Verify private Storage objects can be read only by collaborators in their own project and uploaded only by project editors; confirm no anonymous/public access and that attached dataset metadata cannot be deleted leaving an orphaned object.
+- Verify experiment-run records are append-only, repeated source snapshots are idempotent, revision numbers increase, and evidence cannot reference a run from another project.
 - Verify invitation tokens are not readable through direct table grants and only the intended confirmed email can accept a token once.
 - Verify ordinary members and project editors cannot issue invitations, invited roles remain least-privilege, project-only external collaborators cannot create new institution projects, and revoked/expired links fail.
-- Verify citations, dataset records, evidence, gaps, methodologies, and project-experiment links remain scoped to their project.
+- Verify citations, dataset records, evidence, gaps, methodologies, project-experiment links, Storage objects, and saved run records remain scoped to their project.
 - Run Supabase database advisors and inspect any warnings before production consideration.
 
 ## Important application boundary
 
-The Research Workspace, experiment run history, and circuit history still use browser local storage. These migrations do not automatically move those drafts into Supabase or enable cross-device collaboration.
+Research project drafts and local experiment histories still start in browser local storage. The private Storage and run-ledger paths are explicit authenticated actions; they do not automatically move drafts, continuously synchronize changes, or enable offline/multi-device conflict resolution.
 
-The Research Workspace now has Supabase Auth sign-in/sign-up, active institution selection, institution creation, institution and project invitation links, project collaborator role management, and explicit one-time backup/restore of local research records through the authenticated client and RLS. Invitation links are manually shared; outbound email delivery is not configured. It does not yet provide automatic/background synchronization, conflict resolution, private Storage, or dataset binary upload. These client flows have not been exercised against an actual LabMind development project; configure and verify that project before use.
+The Research Workspace now has Supabase Auth, institution and project invitations, project collaborator management, explicit project backup/restore, private dataset file upload/download, and versioned experiment-run recording. Files are stored in the private labmind-research-private bucket, limited to 50 MiB and a MIME allow-list. The upload client computes SHA-256 and records the fingerprint; the database currently checks its format but does not independently recompute it against file bytes. Dataset file replacement and deletion/retention workflows are not yet implemented. Run snapshots are saved only when a researcher explicitly requests it and are append-only/idempotent with per-run revisions. Invitation links are manually shared; outbound invitation email delivery is not configured.
+
+CI applies the migrations and exercises the Storage policies against a minimal PostgreSQL Storage schema contract. It does not run the hosted Supabase Storage service. No client flow or new storage/run migration has been exercised against a verified LabMind development project; configure and verify that project before use.
 
 Do not connect production or migrate live data until the development project has passed tenant-isolation tests and the application persistence adapter is ready.

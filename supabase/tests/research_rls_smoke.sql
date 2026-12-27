@@ -109,6 +109,313 @@ insert into public.research_project_experiments (id, project_id, experiment_id, 
   'Authorship fixture experiment',
   auth.uid()
 );
+
+-- The dataset bucket is private and constrained to approved formats and 50 MiB.
+do $private_storage_bucket_test$
+declare
+  is_public boolean;
+  max_bytes bigint;
+  mime_types text[];
+begin
+  select bucket.public, bucket.file_size_limit, bucket.allowed_mime_types
+    into is_public, max_bytes, mime_types
+  from storage.buckets as bucket
+  where bucket.id = 'labmind-research-private';
+
+  if is_public is distinct from false or max_bytes <> 52428800
+     or not ('text/csv' = any(mime_types))
+     or not ('application/pdf' = any(mime_types)) then
+    raise exception 'Private research bucket configuration is incorrect';
+  end if;
+
+  if has_table_privilege('anon', 'storage.objects', 'select') then
+    raise exception 'Security failed: anon can read private dataset objects';
+  end if;
+  raise notice 'PASS: private bucket, size/MIME limits, and anon read restriction';
+end;
+$private_storage_bucket_test$;
+
+insert into storage.objects (bucket_id, name, owner_id)
+values (
+  'labmind-research-private',
+  '30000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000001/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.csv',
+  auth.uid()
+);
+
+update public.research_datasets
+set storage_bucket = 'labmind-research-private',
+    storage_path = '30000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000001/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.csv',
+    storage_file_name = 'measurements.csv',
+    media_type = 'text/csv',
+    size_bytes = 512,
+    checksum_sha256 = repeat('a', 64)
+where id = '40000000-0000-4000-8000-000000000001';
+
+do $dataset_storage_owner_test$
+declare
+  object_count integer;
+  deleted_count integer;
+begin
+  select count(*) into object_count
+  from storage.objects
+  where bucket_id = 'labmind-research-private'
+    and name = '30000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000001/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.csv';
+  if object_count <> 1 then
+    raise exception 'Owner cannot read the attached private object';
+  end if;
+
+  delete from public.research_datasets
+  where id = '40000000-0000-4000-8000-000000000001';
+  get diagnostics deleted_count = row_count;
+  if deleted_count <> 0 then
+    raise exception 'Security failed: attached dataset could be deleted and orphan its file';
+  end if;
+  raise notice 'PASS: dataset owner reads the object and cannot orphan it by deleting metadata';
+end;
+$dataset_storage_owner_test$;
+
+do $dataset_storage_cross_project_test$
+begin
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values (
+      'labmind-research-private',
+      '30000000-0000-4000-8000-000000000002/40000000-0000-4000-8000-000000000001/cccccccc-cccc-4ccc-8ccc-cccccccccccc.csv',
+      auth.uid()
+    );
+    raise exception 'Security failed: dataset object was attached across project boundaries';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: storage upload rejects a dataset ID from a different project';
+  end;
+end;
+$dataset_storage_cross_project_test$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $dataset_storage_editor_test$
+declare
+  object_count integer;
+begin
+  select count(*) into object_count
+  from storage.objects
+  where bucket_id = 'labmind-research-private';
+  if object_count <> 1 then
+    raise exception 'Project editor cannot read the attached dataset object';
+  end if;
+  raise notice 'PASS: project collaborator can read the exact attached object';
+end;
+$dataset_storage_editor_test$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+do $dataset_storage_non_collaborator_test$
+declare
+  object_count integer;
+begin
+  select count(*) into object_count
+  from storage.objects
+  where bucket_id = 'labmind-research-private';
+  if object_count <> 0 then
+    raise exception 'Security failed: non-collaborator read a private dataset object';
+  end if;
+
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values (
+      'labmind-research-private',
+      '30000000-0000-4000-8000-000000000002/40000000-0000-4000-8000-000000000001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.csv',
+      auth.uid()
+    );
+    raise exception 'Security failed: non-collaborator uploaded a private object';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: non-collaborator cannot read or upload private dataset objects';
+  end;
+end;
+$dataset_storage_non_collaborator_test$;
+
+-- The immutable run RPC assigns revisions and treats repeat saves idempotently.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+do $experiment_run_recording_test$
+declare
+  first_id uuid;
+  first_revision integer;
+  first_created boolean;
+  duplicate_id uuid;
+  duplicate_revision integer;
+  duplicate_created boolean;
+  second_id uuid;
+  second_revision integer;
+  second_created boolean;
+  record_count integer;
+begin
+  select run_record_id, revision_number, created
+    into first_id, first_revision, first_created
+  from public.record_research_experiment_run(
+    '30000000-0000-4000-8000-000000000001',
+    'rls-smoke-experiment',
+    'workspace',
+    'snapshot-run-1',
+    1,
+    'calculated',
+    'workspace-method-v1',
+    'workspace-engine-v1',
+    now(),
+    '{"parameters":{"voltage":5},"outputs":[{"label":"current","value":"0.1 A"}]}'::jsonb,
+    repeat('b', 64)
+  );
+
+  if first_revision <> 1 or first_created is not true then
+    raise exception 'First experiment snapshot did not receive revision 1';
+  end if;
+
+  select run_record_id, revision_number, created
+    into duplicate_id, duplicate_revision, duplicate_created
+  from public.record_research_experiment_run(
+    '30000000-0000-4000-8000-000000000001',
+    'rls-smoke-experiment',
+    'workspace',
+    'snapshot-run-1',
+    1,
+    'calculated',
+    'workspace-method-v1',
+    'workspace-engine-v1',
+    now(),
+    '{"parameters":{"voltage":5},"outputs":[{"label":"current","value":"0.1 A"}]}'::jsonb,
+    repeat('b', 64)
+  );
+
+  if duplicate_id <> first_id or duplicate_revision <> 1 or duplicate_created is not false then
+    raise exception 'Repeated run snapshot save was not idempotent';
+  end if;
+
+  begin
+    perform *
+    from public.record_research_experiment_run(
+      '30000000-0000-4000-8000-000000000001',
+      'rls-smoke-experiment',
+      'workspace',
+      'snapshot-run-1',
+      1,
+      'calculated',
+      'workspace-method-v1',
+      'workspace-engine-v1',
+      now(),
+      '{"parameters":{"voltage":9}}'::jsonb,
+      repeat('d', 64)
+    );
+    raise exception 'Integrity failed: repeated source snapshot ID accepted different content';
+  exception
+    when data_exception then
+      raise notice 'PASS: source snapshot ID cannot be reused for different content';
+  end;
+
+  select run_record_id, revision_number, created
+    into second_id, second_revision, second_created
+  from public.record_research_experiment_run(
+    '30000000-0000-4000-8000-000000000001',
+    'rls-smoke-experiment',
+    'workspace',
+    'snapshot-run-1-revision-2',
+    1,
+    'calculated',
+    'workspace-method-v2',
+    'workspace-engine-v1',
+    now(),
+    '{"parameters":{"voltage":6},"outputs":[{"label":"current","value":"0.12 A"}]}'::jsonb,
+    repeat('c', 64)
+  );
+
+  if second_id = first_id or second_revision <> 2 or second_created is not true then
+    raise exception 'New snapshot did not create revision 2 for the logical run';
+  end if;
+
+  select count(*) into record_count
+  from public.research_experiment_runs
+  where project_id = '30000000-0000-4000-8000-000000000001'
+    and experiment_id = 'rls-smoke-experiment';
+
+  if record_count <> 2 then
+    raise exception 'Unexpected immutable run-record count';
+  end if;
+
+  raise notice 'PASS: run snapshots are immutable, idempotent, and revisioned';
+end;
+$experiment_run_recording_test$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+do $experiment_run_collaborator_read_test$
+declare
+  visible_runs integer;
+begin
+  select count(*) into visible_runs
+  from public.research_experiment_runs
+  where project_id = '30000000-0000-4000-8000-000000000001';
+  if visible_runs <> 2 then
+    raise exception 'Project collaborator cannot read the expected saved run revisions';
+  end if;
+  raise notice 'PASS: project collaborator can read immutable run revisions';
+end;
+$experiment_run_collaborator_read_test$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+do $experiment_run_non_collaborator_read_test$
+declare
+  visible_runs integer;
+begin
+  select count(*) into visible_runs
+  from public.research_experiment_runs;
+  if visible_runs <> 0 then
+    raise exception 'Security failed: non-collaborator can read private experiment runs';
+  end if;
+  raise notice 'PASS: non-collaborator cannot read saved experiment runs';
+end;
+$experiment_run_non_collaborator_read_test$;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+do $experiment_run_table_privileges_test$
+begin
+  if has_table_privilege('authenticated', 'public.research_experiment_runs', 'insert')
+     or has_table_privilege('authenticated', 'public.research_experiment_runs', 'update')
+     or has_table_privilege('authenticated', 'public.research_experiment_runs', 'delete') then
+    raise exception 'Security failed: authenticated clients can bypass the run-recording RPC';
+  end if;
+  if not has_table_privilege('authenticated', 'public.research_experiment_runs', 'select') then
+    raise exception 'Security failed: authenticated clients cannot read run records';
+  end if;
+  raise notice 'PASS: experiment-run table grants are read-only';
+end;
+$experiment_run_table_privileges_test$;
+
+do $run_cross_project_reference_test$
+declare
+  v_run_id uuid;
+begin
+  select id into v_run_id
+  from public.research_experiment_runs
+  where project_id = '30000000-0000-4000-8000-000000000001'
+  order by revision_number
+  limit 1;
+
+  begin
+    insert into public.research_evidence (
+      project_id, label, evidence_kind, source_description, experiment_run_id, created_by
+    ) values (
+      '30000000-0000-4000-8000-000000000002',
+      'Cross-project experiment run reference',
+      'calculated',
+      'Synthetic RLS integrity fixture',
+      v_run_id,
+      auth.uid()
+    );
+    raise exception 'Integrity failed: evidence referenced a run from another project';
+  exception
+    when foreign_key_violation then
+      raise notice 'PASS: evidence cannot reference another project run';
+  end;
+end;
+$run_cross_project_reference_test$;
+
+
 -- A project editor may view their own project but must not grant editor/owner roles.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 do $project_editor_test$

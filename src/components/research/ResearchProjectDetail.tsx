@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   CircleDot,
   Clock3,
+  CloudDownload,
+  CloudUpload,
   Database,
   Download,
   FileCheck2,
@@ -26,6 +28,16 @@ import {
 
 import { isExperimentRunSnapshot, type ExperimentRunSnapshot } from "@/lib/digitalTwinState";
 import { supabase } from "@/lib/supabase";
+import {
+  downloadResearchDatasetAsset,
+  uploadResearchDatasetAsset,
+} from "@/lib/research/supabaseResearchAssets";
+import {
+  loadResearchExperimentRuns,
+  saveResearchExperimentRunSnapshots,
+  type ResearchExperimentRunInput,
+  type ResearchExperimentRunRecord,
+} from "@/lib/research/supabaseExperimentRuns";
 import ResearchCollaborationManager from "@/components/research/ResearchCollaborationManager";
 import { isCircuitWorkspaceSnapshot } from "@/lib/circuitHistory";
 import type { CircuitWorkspaceSnapshot } from "@/types/circuitWorkspace";
@@ -130,6 +142,11 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
   const [gapSuggestionError, setGapSuggestionError] = useState("");
   const [gapSuggestionNote, setGapSuggestionNote] = useState("");
   const [experimentImportMessage, setExperimentImportMessage] = useState("");
+  const [datasetAssetBusyId, setDatasetAssetBusyId] = useState("");
+  const [datasetAssetMessage, setDatasetAssetMessage] = useState("");
+  const [savedRunRecords, setSavedRunRecords] = useState<Record<string, ResearchExperimentRunRecord[]>>({});
+  const [savedRunBusyId, setSavedRunBusyId] = useState("");
+  const [savedRunMessage, setSavedRunMessage] = useState("");
   const [methodDraft, setMethodDraft] = useState({
     title: "",
     approach: "",
@@ -373,6 +390,52 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       units: "",
       notes: "",
     });
+  }
+
+  async function uploadDatasetAsset(dataset: ResearchDatasetProvenance, file: File) {
+    if (!project) return;
+    setDatasetAssetBusyId(dataset.id);
+    setDatasetAssetMessage("");
+
+    try {
+      const uploaded = await uploadResearchDatasetAsset(project.id, dataset, file);
+      updateCurrent((current) => ({
+        ...current,
+        datasets: current.datasets.map((item) =>
+          item.id === dataset.id ? { ...item, ...uploaded } : item,
+        ),
+      }));
+      setDatasetAssetMessage(
+        uploaded.storageFileName + " was uploaded to private project storage. SHA-256: " + uploaded.checksum,
+      );
+    } catch (uploadError) {
+      setDatasetAssetMessage(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "The dataset file could not be uploaded.",
+      );
+    } finally {
+      setDatasetAssetBusyId("");
+    }
+  }
+
+  async function downloadDatasetAsset(dataset: ResearchDatasetProvenance) {
+    if (!project) return;
+    setDatasetAssetBusyId(dataset.id);
+    setDatasetAssetMessage("");
+
+    try {
+      await downloadResearchDatasetAsset(project.id, dataset.id);
+      setDatasetAssetMessage("Private dataset download started: " + (dataset.storageFileName ?? dataset.name));
+    } catch (downloadError) {
+      setDatasetAssetMessage(
+        downloadError instanceof Error
+          ? downloadError.message
+          : "The private dataset could not be downloaded.",
+      );
+    } finally {
+      setDatasetAssetBusyId("");
+    }
   }
 
   function addEvidence(event: FormEvent<HTMLFormElement>) {
@@ -771,6 +834,100 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       );
     } catch {
       setExperimentImportMessage("The saved experiment history could not be imported.");
+    }
+  }
+
+  function readLocalRunSnapshots(link: ResearchExperimentLink): ResearchExperimentRunInput[] {
+    const workspaceStored = window.localStorage.getItem(
+      "labmind.twin-runs.v1:" + link.experimentId,
+    );
+    const workspaceParsed: unknown = workspaceStored ? JSON.parse(workspaceStored) : [];
+    const workspaceSnapshots: ExperimentRunSnapshot[] = Array.isArray(workspaceParsed)
+      ? workspaceParsed.filter(isExperimentRunSnapshot)
+      : [];
+
+    const circuitStored = window.localStorage.getItem(
+      "labmind.circuit-history.v1:" + link.experimentId,
+    );
+    const circuitParsed: unknown = circuitStored ? JSON.parse(circuitStored) : [];
+    const circuitSnapshots: CircuitWorkspaceSnapshot[] = Array.isArray(circuitParsed)
+      ? circuitParsed.filter(
+          (snapshot): snapshot is CircuitWorkspaceSnapshot =>
+            isCircuitWorkspaceSnapshot(snapshot) && snapshot.experimentId === link.experimentId,
+        )
+      : [];
+
+    const workspaceRuns: ResearchExperimentRunInput[] = workspaceSnapshots.map((snapshot) => ({
+      sourceWorkspace: "workspace",
+      sourceSnapshotId: snapshot.id,
+      runNumber: snapshot.runNumber,
+      provenanceKind: snapshot.classification,
+      methodVersion: "workspace-calculation-template",
+      engineVersion: "labmind-workspace-template-v1",
+      recordedAt: snapshot.recordedAt,
+      snapshot: snapshot as unknown as Record<string, unknown>,
+    }));
+
+    const circuitRuns: ResearchExperimentRunInput[] = circuitSnapshots.map((snapshot, index) => ({
+      sourceWorkspace: "circuit",
+      sourceSnapshotId: snapshot.id,
+      runNumber: index + 1,
+      provenanceKind: "simulated",
+      methodVersion: "deterministic-circuit-simulation",
+      engineVersion: "labmind-circuit-logic-v1",
+      recordedAt: snapshot.timestamp,
+      snapshot: snapshot as unknown as Record<string, unknown>,
+    }));
+
+    return [...workspaceRuns, ...circuitRuns].slice(-120);
+  }
+
+  async function saveCloudRunHistory(link: ResearchExperimentLink) {
+    if (!project) return;
+    setSavedRunBusyId(link.id);
+    setSavedRunMessage("");
+
+    try {
+      const snapshots = readLocalRunSnapshots(link);
+      if (snapshots.length === 0) {
+        setSavedRunMessage("No valid saved local run or circuit-state snapshots were found for " + link.title + ".");
+        return;
+      }
+
+      const saved = await saveResearchExperimentRunSnapshots(project.id, link.experimentId, snapshots);
+      const records = await loadResearchExperimentRuns(project.id, link.experimentId);
+      setSavedRunRecords((current) => ({ ...current, [link.experimentId]: records }));
+      setSavedRunMessage(
+        link.title + ": " + saved.created + " new immutable record(s) saved; " +
+        saved.alreadySaved + " already saved. Revisions are retained separately.",
+      );
+    } catch (saveError) {
+      setSavedRunMessage(
+        (saveError instanceof Error ? saveError.message : "Unable to save experiment run history.") +
+        " A partial save may have occurred; retry is safe because source snapshot IDs are idempotent.",
+      );
+    } finally {
+      setSavedRunBusyId("");
+    }
+  }
+
+  async function refreshCloudRunHistory(link: ResearchExperimentLink) {
+    if (!project) return;
+    setSavedRunBusyId(link.id);
+    setSavedRunMessage("");
+
+    try {
+      const records = await loadResearchExperimentRuns(project.id, link.experimentId);
+      setSavedRunRecords((current) => ({ ...current, [link.experimentId]: records }));
+      setSavedRunMessage(
+        records.length + " immutable cloud run record(s) loaded for " + link.title + ".",
+      );
+    } catch (loadError) {
+      setSavedRunMessage(
+        loadError instanceof Error ? loadError.message : "Unable to load saved experiment runs.",
+      );
+    } finally {
+      setSavedRunBusyId("");
     }
   }
 
@@ -1681,7 +1838,25 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                       <button type="button" onClick={() => importExperimentRunHistory(experiment)} className="rounded-lg border border-violet-400/20 px-3 py-2 text-xs text-violet-200 hover:bg-violet-400/5">
-                        Import saved runs
+                        Import to evidence
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savedRunBusyId === experiment.id}
+                        onClick={() => void saveCloudRunHistory(experiment)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/5 disabled:opacity-40"
+                      >
+                        {savedRunBusyId === experiment.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CloudUpload className="h-3.5 w-3.5" />}
+                        Save versioned runs
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savedRunBusyId === experiment.id}
+                        onClick={() => void refreshCloudRunHistory(experiment)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-slate-500 disabled:opacity-40"
+                      >
+                        <CloudDownload className="h-3.5 w-3.5" />
+                        View saved runs
                       </button>
                       <button type="button" onClick={() => updateCurrent((current) => ({
                         ...current,
@@ -1699,6 +1874,41 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                 {experimentImportMessage}
               </p>
             )}
+            {savedRunMessage && (
+              <p role="status" className="mt-3 rounded-xl border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs text-cyan-100/80">
+                {savedRunMessage}
+              </p>
+            )}
+            {project.linkedExperiments.some((experiment) => savedRunRecords[experiment.experimentId]?.length) && (
+              <div className="mt-4 space-y-3 border-t border-slate-800 pt-4">
+                <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500">Immutable project run ledger</div>
+                {project.linkedExperiments.map((experiment) => {
+                  const records = savedRunRecords[experiment.experimentId] ?? [];
+                  if (records.length === 0) return null;
+                  return (
+                    <div key={experiment.id} className="rounded-xl border border-slate-800 bg-slate-950/35 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-white">{experiment.title}</span>
+                        <span className="text-[9px] font-mono text-emerald-300">{records.length} saved record(s)</span>
+                      </div>
+                      <div className="mt-3 space-y-2">
+                        {records.map((record) => (
+                          <details key={record.id} className="rounded-lg border border-slate-800 bg-black/20 p-3">
+                            <summary className="cursor-pointer text-[10px] text-slate-300">
+                              Run {record.runNumber} · revision {record.revisionNumber} · {record.sourceWorkspace} · {record.provenanceKind} · {new Date(record.recordedAt).toLocaleString()}
+                            </summary>
+                            <div className="mt-2 break-all text-[9px] text-slate-600">SHA-256: {record.snapshotSha256}</div>
+                            <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-5 text-slate-400">
+                              {JSON.stringify(record.snapshot, null, 2)}
+                            </pre>
+                          </details>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <p className="mt-5 border-t border-slate-800 pt-4 text-[10px] leading-5 text-slate-600">
               Import copies saved inputs and outputs into the project evidence register. Imported runs are not measurements, remain unreviewed, and retain their calculated or estimated classification.
             </p>
@@ -1709,9 +1919,9 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
           <section className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
             <div className="rounded-3xl border border-slate-800 bg-[#0B111A] p-5">
               <SectionHeading title="Dataset register" subtitle="Track where data came from, when it was collected, and which units or license apply." />
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200/80">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                This captures dataset metadata only. Uploading files to private institutional storage is not connected yet.
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-cyan-400/15 bg-cyan-400/5 p-3 text-xs leading-5 text-cyan-100/80">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                Binary files can be uploaded explicitly to a private project bucket. Only authenticated project collaborators can download attached files; uploads require project edit access.
               </div>
               {project.datasets.length === 0 ? (
                 <EmptyState icon={Database} title="No datasets registered" text="Add the provenance details for a dataset used by this research project." />
@@ -1733,6 +1943,46 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                         </div>
                       )}
                       {dataset.notes && <p className="mt-3 text-xs leading-5 text-slate-500">{dataset.notes}</p>}
+                      <div className="mt-4 flex flex-col gap-2 border-t border-slate-800 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                        {dataset.storageAttached ? (
+                          <>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-emerald-300">
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                Private file attached
+                              </div>
+                              <p className="mt-1 break-all text-[10px] text-slate-400">
+                                {dataset.storageFileName || "Stored dataset"} · {dataset.sizeBytes ? (dataset.sizeBytes / (1024 * 1024)).toFixed(2) + " MiB" : "Size not recorded"}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={datasetAssetBusyId === dataset.id}
+                              onClick={() => void downloadDatasetAsset(dataset)}
+                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/5 disabled:opacity-40"
+                            >
+                              {datasetAssetBusyId === dataset.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CloudDownload className="h-3.5 w-3.5" />}
+                              Download private file
+                            </button>
+                          </>
+                        ) : (
+                          <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/5">
+                            {datasetAssetBusyId === dataset.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CloudUpload className="h-3.5 w-3.5" />}
+                            {datasetAssetBusyId === dataset.id ? "Uploading…" : "Attach private file"}
+                            <input
+                              type="file"
+                              accept=".csv,.tsv,.json,.txt,.pdf,.png,.jpg,.jpeg,.webp,.xls,.xlsx,.zip,.mat,.parquet"
+                              className="sr-only"
+                              disabled={datasetAssetBusyId === dataset.id}
+                              onChange={(event) => {
+                                const file = event.currentTarget.files?.[0];
+                                event.currentTarget.value = "";
+                                if (file) void uploadDatasetAsset(dataset, file);
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -1765,6 +2015,11 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                 <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Save dataset metadata</button>
               </form>
             </div>
+            {datasetAssetMessage && (
+              <p role="status" className="xl:col-span-2 rounded-xl border border-cyan-400/15 bg-cyan-400/5 px-3 py-2 text-xs text-cyan-100/80">
+                {datasetAssetMessage}
+              </p>
+            )}
           </section>
         )}
 

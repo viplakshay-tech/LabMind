@@ -149,6 +149,8 @@ type ExistingDatasetStorage = {
   storage_path: string | null;
   media_type: string | null;
   size_bytes: number | null;
+  storage_file_name: string | null;
+  checksum_sha256: string | null;
 };
 
 async function getExistingDatasetStorageMap(
@@ -156,7 +158,7 @@ async function getExistingDatasetStorageMap(
 ): Promise<Map<string, ExistingDatasetStorage>> {
   const result = await supabase
     .from("research_datasets")
-    .select("id, storage_bucket, storage_path, media_type, size_bytes")
+    .select("id, storage_bucket, storage_path, media_type, size_bytes, storage_file_name, checksum_sha256")
     .eq("project_id", projectId);
 
   assertNoError(result.error, "Unable to preserve existing dataset storage metadata");
@@ -169,6 +171,8 @@ async function getExistingDatasetStorageMap(
         storage_path: row.storage_path,
         media_type: row.media_type,
         size_bytes: row.size_bytes,
+        storage_file_name: row.storage_file_name,
+        checksum_sha256: row.checksum_sha256,
       },
     ]),
   );
@@ -310,7 +314,8 @@ export async function saveResearchProjectToInstitution(
       storage_path: datasetStorage.get(dataset.id)?.storage_path ?? null,
       media_type: datasetStorage.get(dataset.id)?.media_type ?? null,
       size_bytes: datasetStorage.get(dataset.id)?.size_bytes ?? null,
-      checksum_sha256: dataset.checksum ?? null,
+      storage_file_name: datasetStorage.get(dataset.id)?.storage_file_name ?? null,
+      checksum_sha256: dataset.checksum ?? datasetStorage.get(dataset.id)?.checksum_sha256 ?? null,
       license: dataset.license ?? null,
       collected_at: dataset.collectedAt ?? null,
       imported_at: dataset.importedAt,
@@ -631,6 +636,10 @@ export async function loadResearchProjectsFromInstitution(
       importedAt: textValue(dataset, "imported_at"),
       checksum: optionalText(dataset, "checksum_sha256"),
       license: optionalText(dataset, "license"),
+      storageAttached: Boolean(optionalText(dataset, "storage_path")),
+      storageFileName: optionalText(dataset, "storage_file_name"),
+      mediaType: optionalText(dataset, "media_type"),
+      sizeBytes: typeof dataset.size_bytes === "number" ? dataset.size_bytes : undefined,
       units: objectValue(dataset.units) as Record<string, string> | undefined,
       notes: optionalText(dataset, "provenance_notes"),
     }));
