@@ -172,6 +172,7 @@ export interface ResearchEvidenceRecord {
   validationNotes?: string;
   methodVersion?: string;
   datasetId?: string;
+  experimentRunId?: string;
   payload?: Record<string, unknown>;
 }
 

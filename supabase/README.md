@@ -51,7 +51,11 @@ The current migration set is:
 
 These migrations introduce institution membership and tenant boundaries, research projects and collaborators, citations and literature screening, dataset/evidence provenance, research gap candidates, methodology records, experiment links, review-state separation, same-project dataset/run references, immutable authorship/tenant provenance, invitation workflows, private dataset Storage policies, and an immutable versioned experiment-run ledger.
 
-The eleventh migration provisions the private labmind-research-private Storage bucket (50 MiB object limit and MIME allow-list), project/dataset-scoped object policies, and an append-only experiment-run ledger with an authenticated recording RPC, client-computed SHA-256 snapshot fingerprints, and revision numbering. The database validates checksum format and records the browser-computed fingerprint; it does not independently recompute that hash from object bytes or JSON in this iteration.
+The eleventh migration provisions the private labmind-research-private Storage bucket (50 MiB object limit and MIME allow-list), project/dataset-scoped object policies, and an append-only experiment-run ledger with an authenticated recording RPC, browser-computed SHA-256 snapshot fingerprints, and revision numbering.
+
+The twelfth migration adds immutable dataset file versions and an integrity-check history. Each new upload creates a new version and advances the dataset's current-file pointer; earlier file objects remain retained and can still be downloaded. A version-registration RPC verifies the project role, object path, object existence, size and declared checksum format before appending the version. A server route (/api/research/datasets/verify-checksum) downloads the file through the requesting user's RLS-scoped Storage access, recomputes SHA-256 from the actual bytes, compares the byte count and digest, and writes an immutable verification result through a server-only service-role client. Configure SUPABASE_SERVICE_ROLE_KEY only as a server-side secret; never expose it with a NEXT_PUBLIC_ prefix. The integrity route returns a configuration error until this secret is present.
+
+Attached dataset versions are intentionally not deletable through the client so historical evidence and reproducibility references are not silently broken. There is no permanent deletion, retention-expiry, or garbage-collection workflow yet. The only Storage delete path is for an uploaded object that failed before registration as an immutable version. The CI database job creates a minimal Storage schema contract; it does not run the hosted Supabase Storage service.
 
 The invitation migrations add single-use, expiring institution/project links bound to the invited email. Token values are returned only once by the creation RPC and are never exposed by list RPCs; invitees must have a confirmed Supabase Auth email. Project invitations are limited to editor/reviewer/viewer roles. A project-only external collaborator cannot create unrelated institution projects. Invitation links are manually copied/shared; outbound email delivery is not configured.
 
@@ -61,7 +65,7 @@ The migration history must be inspected before pushing. If the development datab
 
     npx supabase db push --dry-run --remote
 
-Review the target identity and exact migration list. Confirm that it is the development project and that the eleven migrations are the intended pending changes.
+Review the target identity and exact migration list. Confirm that it is the development project and that all twelve migrations are the intended pending changes.
 
 Only after the dry-run and SQL review pass, apply to the development project:
 

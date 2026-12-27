@@ -32,6 +32,8 @@ import {
   downloadResearchDatasetAsset,
   uploadResearchDatasetAsset,
 } from "@/lib/research/supabaseResearchAssets";
+import ResearchDatasetVersionHistory from "@/components/research/ResearchDatasetVersionHistory";
+import ResearchRunComparison from "@/components/research/ResearchRunComparison";
 import {
   loadResearchExperimentRuns,
   saveResearchExperimentRunSnapshots,
@@ -128,6 +130,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
     kind: "observed" as ResearchEvidenceKind,
     sourceDescription: "",
     methodVersion: "",
+    experimentRunId: "",
   });
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [gapDraft, setGapDraft] = useState({
@@ -406,7 +409,9 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
         ),
       }));
       setDatasetAssetMessage(
-        uploaded.storageFileName + " was uploaded to private project storage. SHA-256: " + uploaded.checksum,
+        "Version " + uploaded.versionNumber + " (" + uploaded.storageFileName +
+        ") was saved to private project storage. Browser SHA-256 fingerprint: " +
+        uploaded.checksum + ". Run server verification from the version history.",
       );
     } catch (uploadError) {
       setDatasetAssetMessage(
@@ -451,6 +456,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       reviewed: false,
       validated: false,
       methodVersion: evidenceDraft.methodVersion.trim() || undefined,
+      experimentRunId: evidenceDraft.experimentRunId || undefined,
     };
 
     updateCurrent((current) => ({
@@ -462,6 +468,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
       kind: "observed",
       sourceDescription: "",
       methodVersion: "",
+      experimentRunId: "",
     });
   }
 
@@ -1904,6 +1911,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                           </details>
                         ))}
                       </div>
+                      <ResearchRunComparison records={records} />
                     </div>
                   );
                 })}
@@ -1955,15 +1963,31 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                                 {dataset.storageFileName || "Stored dataset"} · {dataset.sizeBytes ? (dataset.sizeBytes / (1024 * 1024)).toFixed(2) + " MiB" : "Size not recorded"}
                               </p>
                             </div>
-                            <button
-                              type="button"
-                              disabled={datasetAssetBusyId === dataset.id}
-                              onClick={() => void downloadDatasetAsset(dataset)}
-                              className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/5 disabled:opacity-40"
-                            >
-                              {datasetAssetBusyId === dataset.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CloudDownload className="h-3.5 w-3.5" />}
-                              Download private file
-                            </button>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={datasetAssetBusyId === dataset.id}
+                                onClick={() => void downloadDatasetAsset(dataset)}
+                                className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/5 disabled:opacity-40"
+                              >
+                                {datasetAssetBusyId === dataset.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CloudDownload className="h-3.5 w-3.5" />}
+                                Download current file
+                              </button>
+                              <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-violet-400/20 px-3 py-2 text-xs text-violet-200 hover:bg-violet-400/5">
+                                {datasetAssetBusyId === dataset.id ? "Saving…" : "Upload new version"}
+                                <input
+                                  type="file"
+                                  accept=".csv,.tsv,.json,.txt,.pdf,.png,.jpg,.jpeg,.webp,.xls,.xlsx,.zip,.mat,.parquet"
+                                  className="sr-only"
+                                  disabled={datasetAssetBusyId === dataset.id}
+                                  onChange={(event) => {
+                                    const file = event.currentTarget.files?.[0];
+                                    event.currentTarget.value = "";
+                                    if (file) void uploadDatasetAsset(dataset, file);
+                                  }}
+                                />
+                              </label>
+                            </div>
                           </>
                         ) : (
                           <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 hover:bg-cyan-400/5">
@@ -1983,6 +2007,9 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                           </label>
                         )}
                       </div>
+                      {dataset.storageAttached && (
+                        <ResearchDatasetVersionHistory projectId={project.id} datasetId={dataset.id} />
+                      )}
                     </article>
                   ))}
                 </div>
@@ -2047,6 +2074,7 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                       <div className="mt-3 flex flex-wrap gap-3 text-[10px] text-slate-600">
                         <span>Recorded {new Date(record.createdAt).toLocaleString()}</span>
                         {record.methodVersion && <span>Method: {record.methodVersion}</span>}
+                        {record.experimentRunId && <span>Immutable experiment run: {record.experimentRunId}</span>}
                       </div>
                       {typeof record.payload?.snapshotId === "string" && (
                         <details className="mt-3 rounded-xl border border-slate-800 bg-black/20 p-3">
@@ -2094,6 +2122,23 @@ export default function ResearchProjectDetail({ projectId }: { projectId: string
                 <Field label="Method / model version (optional)">
                   <input value={evidenceDraft.methodVersion} onChange={(event) => setEvidenceDraft({ ...evidenceDraft, methodVersion: event.target.value })} className="field-control" placeholder="e.g. solver v1.2, protocol rev. 3" />
                 </Field>
+                <Field label="Link an immutable saved run (optional)">
+                  <select
+                    value={evidenceDraft.experimentRunId}
+                    onChange={(event) => setEvidenceDraft({ ...evidenceDraft, experimentRunId: event.target.value })}
+                    className="field-control"
+                  >
+                    <option value="">No saved run link</option>
+                    {Object.values(savedRunRecords).flat().map((run) => (
+                      <option key={run.id} value={run.id}>
+                        {run.experimentId} · run {run.runNumber} · rev {run.revisionNumber} · {run.provenanceKind}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <p className="text-[9px] leading-4 text-slate-600">
+                  Load saved runs in the Experiments tab first. A selected run is linked by a project-scoped database foreign key when the project is backed up.
+                </p>
                 <button type="submit" className="w-full rounded-xl bg-cyan-300 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-200">Add unreviewed evidence</button>
               </form>
               <div className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100/80">

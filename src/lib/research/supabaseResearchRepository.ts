@@ -341,6 +341,7 @@ export async function saveResearchProjectToInstitution(
       throw new Error("Evidence item " + evidence.label + " references a dataset that is not part of this project.");
     }
     if (evidence.datasetId) requireUuid(evidence.datasetId, "Evidence dataset ID");
+    if (evidence.experimentRunId) requireUuid(evidence.experimentRunId, "Evidence experiment-run ID");
 
     return {
       id: evidence.id,
@@ -351,6 +352,7 @@ export async function saveResearchProjectToInstitution(
       payload: evidence.payload ?? {},
       method_version: evidence.methodVersion ?? null,
       dataset_id: evidence.datasetId ?? null,
+      experiment_run_id: evidence.experimentRunId ?? null,
       reviewed: evidence.reviewed,
       review_notes: evidence.reviewNotes ?? "",
       reviewed_by: evidence.reviewed ? user.id : null,
@@ -657,6 +659,7 @@ export async function loadResearchProjectsFromInstitution(
       validationNotes: optionalText(record, "validation_notes"),
       methodVersion: optionalText(record, "method_version"),
       datasetId: optionalText(record, "dataset_id"),
+      experimentRunId: optionalText(record, "experiment_run_id"),
       payload: objectValue(record.payload),
     }));
 

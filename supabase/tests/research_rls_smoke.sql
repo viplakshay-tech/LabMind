@@ -15,6 +15,19 @@ begin
     raise exception 'Security failed: authenticated is missing expected research project grants';
   end if;
 
+  if has_table_privilege('authenticated', 'public.research_dataset_versions', 'insert')
+     or has_table_privilege('authenticated', 'public.research_dataset_versions', 'update')
+     or has_table_privilege('authenticated', 'public.research_dataset_versions', 'delete') then
+    raise exception 'Security failed: authenticated can mutate immutable dataset versions';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.research_dataset_integrity_checks', 'insert')
+     or has_table_privilege('authenticated', 'public.research_dataset_integrity_checks', 'update')
+     or has_table_privilege('authenticated', 'public.research_dataset_integrity_checks', 'delete')
+     or not has_table_privilege('service_role', 'public.research_dataset_integrity_checks', 'insert') then
+    raise exception 'Security failed: integrity checks are not restricted to the server role';
+  end if;
+
   if has_function_privilege('anon', 'public.can_view_research_project(uuid)', 'execute') then
     raise exception 'Security failed: anon can execute the project access helper';
   end if;
@@ -983,5 +996,162 @@ begin
   end;
 end;
 $cross_project_dataset_test$;
+
+
+-- Dataset file replacement appends immutable versions and preserves older files.
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+do $dataset_version_ledger_test$
+declare
+  first_version_id uuid;
+  first_version_number integer;
+  first_created boolean;
+  duplicate_version_id uuid;
+  duplicate_version_number integer;
+  duplicate_created boolean;
+  second_version_id uuid;
+  second_version_number integer;
+  second_created boolean;
+  version_count integer;
+  current_path text;
+begin
+  select dataset_version_id, version_number, created
+    into first_version_id, first_version_number, first_created
+  from public.record_research_dataset_version(
+    '30000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000001/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.csv',
+    'measurements-v1.csv',
+    'text/csv',
+    512,
+    repeat('a', 64)
+  );
+
+  if first_version_number <> 1 or first_created is not true then
+    raise exception 'Initial dataset file was not recorded as immutable version 1';
+  end if;
+
+  select dataset_version_id, version_number, created
+    into duplicate_version_id, duplicate_version_number, duplicate_created
+  from public.record_research_dataset_version(
+    '30000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000001/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.csv',
+    'measurements-v1.csv',
+    'text/csv',
+    512,
+    repeat('a', 64)
+  );
+
+  if duplicate_version_id <> first_version_id
+     or duplicate_version_number <> 1
+     or duplicate_created is not false then
+    raise exception 'Repeated dataset version registration was not idempotent';
+  end if;
+
+  insert into storage.objects (bucket_id, name, owner_id)
+  values (
+    'labmind-research-private',
+    '30000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.csv',
+    auth.uid()
+  );
+
+  select dataset_version_id, version_number, created
+    into second_version_id, second_version_number, second_created
+  from public.record_research_dataset_version(
+    '30000000-0000-4000-8000-000000000001',
+    '40000000-0000-4000-8000-000000000001',
+    '30000000-0000-4000-8000-000000000001/40000000-0000-4000-8000-000000000001/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.csv',
+    'measurements-v2.csv',
+    'text/csv',
+    768,
+    repeat('c', 64)
+  );
+
+  if second_version_number <> 2 or second_created is not true
+     or second_version_id = first_version_id then
+    raise exception 'Replacing a dataset file did not append version 2';
+  end if;
+
+  select count(*) into version_count
+  from public.research_dataset_versions
+  where project_id = '30000000-0000-4000-8000-000000000001'
+    and dataset_id = '40000000-0000-4000-8000-000000000001';
+
+  select storage_path into current_path
+  from public.research_datasets
+  where id = '40000000-0000-4000-8000-000000000001';
+
+  if version_count <> 2
+     or current_path not like '%bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.csv' then
+    raise exception 'Dataset version history or current-file pointer is incorrect';
+  end if;
+
+  begin
+    update public.research_dataset_versions
+    set storage_file_name = 'tampered.csv'
+    where id = first_version_id;
+    raise exception 'Security failed: immutable dataset version was updated';
+  exception
+    when insufficient_privilege then
+      raise notice 'PASS: dataset versions cannot be updated by authenticated users';
+  end;
+
+  if exists (
+    select 1 from public.storage.objects object
+    where object.name like '%aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.csv'
+      and not public.can_delete_research_dataset_object(object.name)
+  ) then
+    raise notice 'PASS: a retained dataset version cannot be removed through Storage RLS';
+  end if;
+
+  raise notice 'PASS: dataset replacement appends immutable revisions and preserves the prior object';
+end;
+$dataset_version_ledger_test$;
+
+-- Saved experiment run IDs are linked directly to evidence through a same-project FK.
+do $evidence_run_link_test$
+declare
+  saved_run_id uuid;
+begin
+  select id into saved_run_id
+  from public.research_experiment_runs
+  where project_id = '30000000-0000-4000-8000-000000000001'
+    and experiment_id = 'rls-smoke-experiment'
+  order by created_at
+  limit 1;
+
+  if saved_run_id is null then
+    raise exception 'Expected immutable run fixture was not found';
+  end if;
+
+  insert into public.research_evidence (
+    project_id, label, evidence_kind, source_description, experiment_run_id, created_by
+  ) values (
+    '30000000-0000-4000-8000-000000000001',
+    'Evidence linked to immutable run',
+    'calculated',
+    'CI fixture for project-scoped run provenance.',
+    saved_run_id,
+    auth.uid()
+  );
+
+  begin
+    insert into public.research_evidence (
+      project_id, label, evidence_kind, source_description, experiment_run_id, created_by
+    ) values (
+      '30000000-0000-4000-8000-000000000002',
+      'Cross-project run link attempt',
+      'calculated',
+      'This must fail because the referenced run belongs to another project.',
+      saved_run_id,
+      auth.uid()
+    );
+    raise exception 'Integrity failed: evidence referenced a run from another project';
+  exception
+    when foreign_key_violation then
+      raise notice 'PASS: evidence cannot reference an experiment run from another project';
+  end;
+end;
+$evidence_run_link_test$;
 
 rollback;

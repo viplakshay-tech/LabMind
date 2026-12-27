@@ -69,6 +69,32 @@ export type UploadedResearchDatasetAsset = {
   mediaType: string;
   sizeBytes: number;
   checksum: string;
+  versionId: string;
+  versionNumber: number;
+};
+
+export type ResearchDatasetVersionRecord = {
+  id: string;
+  projectId: string;
+  datasetId: string;
+  versionNumber: number;
+  storageFileName: string;
+  mediaType: string;
+  sizeBytes: number;
+  checksumSha256: string;
+  createdAt: string;
+};
+
+export type ResearchDatasetIntegrityResult = {
+  status: "verified" | "mismatch";
+  expectedChecksum: string;
+  computedChecksum: string;
+  byteSize: number;
+  verifiedAt: string;
+};
+
+export type ResearchDatasetIntegrityCheckRecord = ResearchDatasetIntegrityResult & {
+  versionId: string;
 };
 
 export async function uploadResearchDatasetAsset(
@@ -107,10 +133,6 @@ export async function uploadResearchDatasetAsset(
   if (existingDataset.data && existingDataset.data.project_id !== projectId) {
     throw new Error("This dataset ID is already attached to a different research project.");
   }
-  if (existingDataset.data?.storage_path) {
-    throw new Error("A file is already attached to this dataset. Create a new dataset version/record rather than replacing the stored source file.");
-  }
-
   if (!existingDataset.data) {
     const inserted = await supabase.from("research_datasets").insert({
       id: dataset.id,
@@ -142,32 +164,35 @@ export async function uploadResearchDatasetAsset(
   }
 
   const displayName = normalizedDisplayName(file.name);
-  const metadataWrite = await supabase
-    .from("research_datasets")
-    .update({
-      storage_bucket: RESEARCH_DATASET_BUCKET,
-      storage_path: objectPath,
-      storage_file_name: displayName,
-      media_type: mimeType,
-      size_bytes: file.size,
-      checksum_sha256: checksum,
-    })
-    .eq("id", dataset.id)
-    .eq("project_id", projectId)
-    .is("storage_path", null)
-    .select("id")
-    .maybeSingle();
+  const versionWrite = await supabase.rpc("record_research_dataset_version", {
+    p_project_id: projectId,
+    p_dataset_id: dataset.id,
+    p_storage_path: objectPath,
+    p_storage_file_name: displayName,
+    p_media_type: mimeType,
+    p_size_bytes: file.size,
+    p_checksum_sha256: checksum,
+  });
 
-  if (metadataWrite.error || !metadataWrite.data) {
+  const versionRow = (Array.isArray(versionWrite.data)
+    ? versionWrite.data[0]
+    : versionWrite.data) as Record<string, unknown> | null;
+
+  if (
+    versionWrite.error ||
+    !versionRow ||
+    typeof versionRow.dataset_version_id !== "string" ||
+    typeof versionRow.version_number !== "number"
+  ) {
     const cleanup = await supabase.storage
       .from(RESEARCH_DATASET_BUCKET)
       .remove([objectPath]);
     const cleanupNote = cleanup.error
-      ? " The uploaded object could not be removed automatically; contact the project administrator before retrying."
+      ? " The unregistered upload could not be removed automatically; contact the project administrator before retrying."
       : "";
     throw new Error(
-      "The private file was uploaded, but its provenance metadata could not be finalized." +
-      (metadataWrite.error ? " " + metadataWrite.error.message : "") +
+      "The private file was uploaded, but its immutable dataset version could not be recorded." +
+      (versionWrite.error ? " " + versionWrite.error.message : "") +
       cleanupNote,
     );
   }
@@ -178,6 +203,8 @@ export async function uploadResearchDatasetAsset(
     mediaType: mimeType,
     sizeBytes: file.size,
     checksum,
+    versionId: versionRow.dataset_version_id,
+    versionNumber: versionRow.version_number,
   };
 }
 
@@ -222,4 +249,141 @@ export async function downloadResearchDatasetAsset(
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
+
+export async function loadResearchDatasetVersions(
+  projectId: string,
+  datasetId: string,
+): Promise<ResearchDatasetVersionRecord[]> {
+  requireUuid(projectId, "Research project ID");
+  requireUuid(datasetId, "Dataset ID");
+
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw new Error("Unable to verify the signed-in account: " + authError.message);
+  if (!authData.user) throw new Error("Sign in to view private dataset version history.");
+
+  const result = await supabase
+    .from("research_dataset_versions")
+    .select("id, project_id, dataset_id, version_number, storage_file_name, media_type, size_bytes, checksum_sha256, created_at")
+    .eq("project_id", projectId)
+    .eq("dataset_id", datasetId)
+    .order("version_number", { ascending: false });
+
+  if (result.error) throw new Error("Unable to load dataset version history: " + result.error.message);
+
+  return ((result.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    id: typeof row.id === "string" ? row.id : "",
+    projectId: typeof row.project_id === "string" ? row.project_id : "",
+    datasetId: typeof row.dataset_id === "string" ? row.dataset_id : "",
+    versionNumber: typeof row.version_number === "number" ? row.version_number : 0,
+    storageFileName: typeof row.storage_file_name === "string" ? row.storage_file_name : "Dataset file",
+    mediaType: typeof row.media_type === "string" ? row.media_type : "application/octet-stream",
+    sizeBytes: typeof row.size_bytes === "number" ? row.size_bytes : 0,
+    checksumSha256: typeof row.checksum_sha256 === "string" ? row.checksum_sha256 : "",
+    createdAt: typeof row.created_at === "string" ? row.created_at : "",
+  }));
+}
+
+export async function loadResearchDatasetIntegrityChecks(
+  projectId: string,
+  datasetId: string,
+): Promise<ResearchDatasetIntegrityCheckRecord[]> {
+  requireUuid(projectId, "Research project ID");
+  requireUuid(datasetId, "Dataset ID");
+
+  const result = await supabase
+    .from("research_dataset_integrity_checks")
+    .select("version_id, expected_checksum_sha256, computed_checksum_sha256, verification_status, byte_size, verified_at")
+    .eq("project_id", projectId)
+    .eq("dataset_id", datasetId)
+    .order("verified_at", { ascending: false });
+
+  if (result.error) throw new Error("Unable to load checksum-verification history: " + result.error.message);
+
+  return ((result.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    versionId: typeof row.version_id === "string" ? row.version_id : "",
+    expectedChecksum: typeof row.expected_checksum_sha256 === "string" ? row.expected_checksum_sha256 : "",
+    computedChecksum: typeof row.computed_checksum_sha256 === "string" ? row.computed_checksum_sha256 : "",
+    status: row.verification_status === "verified" ? "verified" : "mismatch",
+    byteSize: typeof row.byte_size === "number" ? row.byte_size : 0,
+    verifiedAt: typeof row.verified_at === "string" ? row.verified_at : "",
+  }));
+}
+
+export async function downloadResearchDatasetVersion(
+  projectId: string,
+  versionId: string,
+): Promise<void> {
+  requireUuid(projectId, "Research project ID");
+  requireUuid(versionId, "Dataset version ID");
+
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError) throw new Error("Unable to verify the signed-in account: " + authError.message);
+  if (!authData.user) throw new Error("Sign in to download this private dataset version.");
+
+  const metadata = await supabase
+    .from("research_dataset_versions")
+    .select("dataset_id, storage_bucket, storage_path, storage_file_name")
+    .eq("id", versionId)
+    .eq("project_id", projectId)
+    .maybeSingle();
+
+  if (metadata.error) throw new Error("Unable to read dataset version access metadata: " + metadata.error.message);
+  if (!metadata.data || metadata.data.storage_bucket !== RESEARCH_DATASET_BUCKET) {
+    throw new Error("This dataset version is unavailable to the current account.");
+  }
+
+  const expectedPrefix = projectId + "/" + metadata.data.dataset_id + "/";
+  if (!metadata.data.storage_path.startsWith(expectedPrefix) || metadata.data.storage_path.includes("..")) {
+    throw new Error("Stored dataset version path failed its project-boundary check.");
+  }
+
+  const result = await supabase.storage
+    .from(RESEARCH_DATASET_BUCKET)
+    .download(metadata.data.storage_path);
+  if (result.error) throw new Error("Unable to download the private dataset version: " + result.error.message);
+
+  const blobUrl = URL.createObjectURL(result.data);
+  const anchor = document.createElement("a");
+  anchor.href = blobUrl;
+  anchor.download = normalizedDisplayName(metadata.data.storage_file_name ?? "research-dataset");
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
+
+export async function verifyResearchDatasetVersionIntegrity(
+  versionId: string,
+): Promise<ResearchDatasetIntegrityResult> {
+  requireUuid(versionId, "Dataset version ID");
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw new Error("Unable to read the current session: " + sessionError.message);
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) throw new Error("Sign in before verifying a dataset file.");
+
+  const response = await fetch("/api/research/datasets/verify-checksum", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + accessToken,
+    },
+    body: JSON.stringify({ versionId }),
+  });
+
+  const body = (await response.json().catch(() => ({}))) as Partial<ResearchDatasetIntegrityResult> & { error?: string };
+  if (!response.ok) {
+    throw new Error(body.error || "The server could not verify this dataset version.");
+  }
+  if (
+    (body.status !== "verified" && body.status !== "mismatch") ||
+    typeof body.expectedChecksum !== "string" ||
+    typeof body.computedChecksum !== "string" ||
+    typeof body.byteSize !== "number" ||
+    typeof body.verifiedAt !== "string"
+  ) {
+    throw new Error("The integrity verification service returned an invalid response.");
+  }
+  return body as ResearchDatasetIntegrityResult;
 }
