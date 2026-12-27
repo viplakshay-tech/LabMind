@@ -1097,7 +1097,7 @@ begin
   end;
 
   if exists (
-    select 1 from public.storage.objects object
+    select 1 from storage.objects object
     where object.name like '%aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.csv'
       and not public.can_delete_research_dataset_object(object.name)
   ) then
